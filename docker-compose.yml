@@ -11,9 +11,10 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./database/init.sql:/docker-entrypoint-initdb.d/01_init.sql
-      - ./database/schema.sql:/docker-entrypoint-initdb.d/02_schema.sql
-      - ./database/seed.sql:/docker-entrypoint-initdb.d/03_seed.sql
+      # Schema and seed data are NOT mounted here on purpose.
+      # Every machine applies the same versioned migrations with:
+      #   cd backend && npm run db:setup
+      # This keeps Docker's initdb from drifting away from the repository.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d seatsync_db"]
       interval: 5s

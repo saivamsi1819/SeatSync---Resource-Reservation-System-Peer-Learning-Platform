@@ -1,13 +1,50 @@
+/**
+ * Forward-only SQL migration runner.
+ *
+ *   node scripts/migrate.js            apply pending migrations
+ *   node scripts/migrate.js --reset    DROP SCHEMA public, then re-apply all
+ *   node scripts/migrate.js --status   list applied / pending migrations
+ *
+ * Each migration runs inside its own transaction. The runner records a SHA-256
+ * checksum so an already-applied file can never be silently edited.
+ */
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { Pool } = require('pg');
 const config = require('../src/config/env');
 
-async function runMigration() {
-  console.log(`\n======================================================`);
-  console.log(`🔄 SeatSync Database Migration & Seeding Tool`);
-  console.log(`Target: ${config.DB_USER}@${config.DB_HOST}:${config.DB_PORT}/${config.DB_NAME}`);
-  console.log(`======================================================\n`);
+const MIGRATIONS_DIR = path.resolve(__dirname, '../../database/migrations');
+
+function checksum(text) {
+  return crypto.createHash('sha256').update(text).digest('hex');
+}
+
+async function ensureMigrationsTable(client) {
+  await client.query(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      filename   TEXT PRIMARY KEY,
+      checksum   TEXT NOT NULL,
+      applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+}
+
+async function resetSchema(client) {
+  console.log('Dropping schema public (destructive)...');
+  await client.query('DROP SCHEMA IF EXISTS public CASCADE;');
+  await client.query('CREATE SCHEMA public;');
+  await client.query('GRANT ALL ON SCHEMA public TO public;');
+}
+
+async function run() {
+  const args = process.argv.slice(2);
+  const reset = args.includes('--reset');
+  const statusOnly = args.includes('--status');
+
+  if (!fs.existsSync(MIGRATIONS_DIR)) {
+    throw new Error(`Migrations directory not found: ${MIGRATIONS_DIR}`);
+  }
 
   const pool = new Pool({
     host: config.DB_HOST,
@@ -15,55 +52,84 @@ async function runMigration() {
     user: config.DB_USER,
     password: config.DB_PASSWORD,
     database: config.DB_NAME,
+    max: 1,
   });
 
+  let client;
   try {
-    const client = await pool.connect();
-    console.log('✅ Connection to PostgreSQL established.');
+    client = await pool.connect();
+    console.log(`Connected: ${config.DB_USER}@${config.DB_HOST}:${config.DB_PORT}/${config.DB_NAME}`);
 
-    // 1. Read schema.sql
-    const schemaPath = path.resolve(__dirname, '../../database/schema.sql');
-    const schemaSql = fs.readFileSync(schemaPath, 'utf8');
-    console.log('📜 Applying database/schema.sql ...');
-    await client.query(schemaSql);
-    console.log('✅ Schema tables, constraints, and indexes created successfully.');
-
-    // 2. Read seed.sql
-    const seedPath = path.resolve(__dirname, '../../database/seed.sql');
-    const seedSql = fs.readFileSync(seedPath, 'utf8');
-    console.log('🌱 Applying database/seed.sql ...');
-    await client.query(seedSql);
-    console.log('✅ Realistic seed data inserted successfully.');
-
-    // 3. Print verification counts
-    const tableCounts = await client.query(`
-      SELECT 
-        (SELECT count(*) FROM users) as users,
-        (SELECT count(*) FROM resources) as resources,
-        (SELECT count(*) FROM reservations) as reservations,
-        (SELECT count(*) FROM skills) as skills,
-        (SELECT count(*) FROM learning_listings) as listings,
-        (SELECT count(*) FROM learning_requests) as requests,
-        (SELECT count(*) FROM learning_sessions) as sessions,
-        (SELECT count(*) FROM session_participants) as participants,
-        (SELECT count(*) FROM audit_logs) as audit_logs;
-    `);
-
-    console.log('\n📊 Database State Summary:');
-    console.table(tableCounts.rows[0]);
-
-    client.release();
-    await pool.end();
-    console.log('🎉 Migration completed successfully!\n');
-    process.exit(0);
-  } catch (err) {
-    console.error('\n❌ Migration Failed:', err.message);
-    if (err.code === 'ECONNREFUSED') {
-      console.error('👉 Make sure PostgreSQL is running on port 5432:');
-      console.error('   run: "docker compose up -d"');
+    if (reset) {
+      if (statusOnly) throw new Error('Use either --reset or --status, not both.');
+      await resetSchema(client);
     }
-    process.exit(1);
+
+    await ensureMigrationsTable(client);
+
+    const files = fs
+      .readdirSync(MIGRATIONS_DIR)
+      .filter((f) => f.endsWith('.sql'))
+      .sort();
+
+    const appliedRes = await client.query('SELECT filename, checksum FROM schema_migrations;');
+    const applied = new Map(appliedRes.rows.map((r) => [r.filename, r.checksum]));
+
+    if (statusOnly) {
+      for (const file of files) {
+        const state = applied.has(file) ? 'applied' : 'pending';
+        console.log(`  [${state}] ${file}`);
+      }
+      return;
+    }
+
+    let count = 0;
+    for (const file of files) {
+      const fullPath = path.join(MIGRATIONS_DIR, file);
+      const sql = fs.readFileSync(fullPath, 'utf8');
+      const hash = checksum(sql);
+
+      if (applied.has(file)) {
+        if (applied.get(file) !== hash) {
+          throw new Error(
+            `Migration "${file}" was modified after being applied. ` +
+              'Migrations are forward-only: create a new file instead.'
+          );
+        }
+        console.log(`  skip  ${file}`);
+        continue;
+      }
+
+      console.log(`  apply ${file}`);
+      await client.query('BEGIN');
+      try {
+        await client.query(sql);
+        await client.query(
+          'INSERT INTO schema_migrations (filename, checksum) VALUES ($1, $2);',
+          [file, hash]
+        );
+        await client.query('COMMIT');
+        count += 1;
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw new Error(`Migration "${file}" failed: ${err.message}`);
+      }
+    }
+
+    console.log(count === 0 ? 'Database is up to date.' : `Applied ${count} migration(s).`);
+  } finally {
+    if (client) client.release();
+    await pool.end();
   }
 }
 
-runMigration();
+run().catch((err) => {
+  console.error(`\nMigration failed: ${err.message}`);
+  if (err.code === 'ECONNREFUSED') {
+    console.error('PostgreSQL is not reachable. Start it with: docker compose up -d');
+  }
+  if (err.code === '3D000') {
+    console.error('Database does not exist. Run: npm run db:create');
+  }
+  process.exit(1);
+});

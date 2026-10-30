@@ -1,0 +1,243 @@
+# Project workflow and history
+
+This file is the single source of truth for **how the project was built, in what order, and
+why**. Update it at the end of every phase. A new teammate (or another AI) should be able to
+read this file plus `docs/AI_HANDOFF.md` and continue without guessing.
+
+---
+
+## 1. Current status
+
+| Phase | Name | Status |
+|---|---|---|
+| 0 | Specification, design direction, database foundation | **Complete** |
+| 1 | Backend foundation, real authentication and authorization | **Complete** |
+| 2 | Design system, app shell, routing, onboarding | **Built — awaiting visual review** |
+| 3 | Campus catalogue and booking flow | Next |
+| 4 | Peer learning, sessions, waitlist, equipment | Not started |
+| 5 | Admin portal and DBMS lab | Not started |
+| 6 | DBMS documentation package and demo script | Not started |
+| 7 | Hardening: tests, CI, rate limiting, deployment notes | Not started |
+
+The v1 code remains in place while v2 is built. The v2 schema is developed against a scratch
+database (`seatsync_v2`) until Phase 1 switches the application over, so the old app keeps
+working during the transition.
+
+---
+
+## 2. Ground rules
+
+1. **One phase per branch.** `phase-1-auth`, `phase-2-ui`, etc. Merge only when the phase's
+   exit criteria are met.
+2. **Small commits.** A commit should be explainable in one sentence.
+3. **Database first.** If a feature needs data, the migration and constraint land before the
+   UI. The database is the source of truth, not the frontend.
+4. **No silent fallbacks.** If the database is down, the API returns an error. Hard-coded demo
+   rows are forbidden.
+5. **Every state change is audited.** Booking, cancellation, enrolment, loan, admin edit.
+6. **Docs move with code.** A phase is not done until `00-workflow.md` and `AI_HANDOFF.md`
+   are updated.
+7. **Tests are the contract.** The four critical flows (book, enrol, schedule, cancel) get
+   integration tests and must stay green.
+
+---
+
+## 3. Phase log
+
+### Phase 0 — Specification and database foundation (complete)
+
+**Goal:** agree on what is being built, then build the schema and seed data that everything
+else depends on.
+
+Delivered:
+
+- `docs/02-product-spec.md` — locked rules, personas, catalogue, assumptions.
+- `docs/01-architecture.md` — target structure and request lifecycle.
+- `docs/00-workflow.md`, `docs/AI_HANDOFF.md`, `docs/03-setup.md`, `docs/04-project-register.md`, 4 ADRs.
+- `docs/dbms/00-concepts-map.md` — DBMS concepts mapped to real objects.
+- `database/migrations/001`–`012` — v2 schema, triggers, views, constraints.
+- `database/seeds/001`–`003` — 25 IIITDM resources, 11 amenities, 7 equipment items, 8 skills.
+- `backend/scripts/migrate.js`, `seed.js`, `db-create.js`, `create-admin.js`, `verify-schema.js`.
+- Verified on `seatsync_v2`: **12 migrations applied, 53/53 assertions pass**, seed and admin
+  creation are idempotent.
+
+**Explicitly not in Phase 0:** frontend changes, authentication endpoints.
+
+**Exit criteria met:** the database independently rejects weekday bookings, overlaps, short
+changeovers, bookings over 4 hours, seminar under-occupancy, capacity overruns, fee
+inconsistencies, slot extensions, illegal status transitions, maintenance conflicts,
+oversized images, stock shortages, mismatched sessions, wrong payment amounts, duplicate
+idempotency keys, double charges, oversized refunds, and fee-log tampering. A later Phase 0
+revision added team registrations, the entry-fee ledger, and the 7-day retention rule.
+
+### Phase 1 — Backend foundation and authentication (complete)
+
+Delivered:
+
+- `src/config/env.js` — zod-validated configuration; IST default; no insecure fallbacks.
+- `src/app.js` / `src/server.js` split (testable app, graceful shutdown).
+- Structured request logs with request ids; central `AppError` and PostgreSQL error mapping.
+- `withTransaction()` with bounded retries on `40001` / `40P01`.
+- Auth: register (roll-derived email, server-assigned student role), login by roll or email,
+  logout, refresh, `/me`.
+- httpOnly access + refresh cookies, bcrypt cost 12, hashed revocable sessions, refresh-token
+  rotation with reuse detection, double-submit CSRF.
+- `requireRole` middleware; server-side authorization path ready for the domain modules.
+- `create-admin.js` creates exactly one admin.
+- **16/16** auth integration assertions: CSRF rejection, validation, registration, duplicate
+  rejection, login, refresh rotation, reuse revocation, logout, admin role.
+
+Deliberately incomplete:
+
+- Domain routes (resources, bookings, learning, equipment) are built in Phases 3–4.
+- The app currently points at `seatsync_v2`; the cutover to `seatsync_db` happens at the start
+  of Phase 3, so the old v1 data is not destroyed until the new UI can replace it.
+- Rate limiting is Phase 7.
+- **No UI changes in this phase.**
+
+### Phase 2 — Design system and shell (built, awaiting review)
+
+Delivered:
+
+- New design system in `frontend/src/index.css`: paper/ink/forest/clay tokens, Fraunces +
+  Inter typography, 8/12/20px radii, responsive rules, reduced-motion support.
+- `frontend/src/app/App.tsx` — React Router routes, auth provider, scroll restoration.
+- Landing page with the product story, booking-preview visual, rules, organiser section, CTA.
+- Login and registration pages wired to the real auth API, with roll-derived email preview,
+  inline validation, password visibility, CSRF, and session bootstrap.
+- Protected app shell with responsive header, user menu, and honest "Soon" labels for
+  unbuilt modules.
+- Dashboard with account details, booking rules, and role-aware admin note.
+- 404 page.
+- v1 UI removed from the working tree (recoverable from git history); only the new UI compiles.
+- `tsc --noEmit` passes. The real bundle was rendered end-to-end in headless Edge against the
+  auth API, and captures are in `docs/assets/ui/`. Vite's own build is blocked inside this agent
+  sandbox by its esbuild child-process restriction; run `npm run build` on the host.
+
+Next: visual review, then Phase 3 replaces the v1 data layer with the real catalogue and
+booking flow.
+
+### Phase 3 — Resources and bookings
+
+- Catalogue with filters, image endpoint, availability calendar.
+- Guided booking flow, my bookings, cancellation.
+- Admin resource CRUD, verification flag, maintenance.
+
+### Phase 4 — Learning, equipment, waitlist
+
+- Listings, requests, sessions, capacity concurrency.
+- Waitlist promotion with `SKIP LOCKED`.
+- Equipment catalogue and loan transactions.
+
+### Phase 5 — Admin portal and DBMS lab
+
+- Admin overview, users, bookings, maintenance, equipment.
+- Read-only database inspection page.
+
+### Phase 6 — DBMS documentation
+
+- `docs/dbms/*` and `docs/theory/*` complete.
+- ER diagram image, EXPLAIN assets, demo script, viva questions.
+
+### Phase 7 — Hardening
+
+- Rate limiting, security headers, tests, CI, lint/format.
+- Fresh-clone setup verified in under ten minutes.
+
+---
+
+## 4. Decision log
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-10-30 | Rebuild in phases instead of patching v1 | v1 has no auth, no routing, mock fallbacks, and a public DBMS tab; incremental fixes would preserve the problems |
+| 2026-10-30 | PostgreSQL remains the only datastore; no ORM | The project is assessed on SQL and DBMS concepts |
+| 2026-10-30 | Images stored as `BYTEA` in a separate table | Demonstrates BLOB/TOAST without bloating list queries; production trade-off documented |
+| 2026-10-30 | One admin, no demo accounts, students self-register | Requested; also removes the v1 admin-registration vulnerability |
+| 2026-10-30 | Weekend-only bookings with 15-minute changeover | Requested; enforced by a GiST exclusion constraint with a padded range |
+| 2026-10-30 | Keep the DBMS lab but admin-only | Useful for the TA demo without confusing students |
+| 2026-10-30 | Build v2 against `seatsync_v2` first | Avoids breaking the v1 app mid-rebuild |
+| 2026-10-30 | Persist the 15-minute changeover in `buffer_end` via trigger | `timestamptz + interval` is STABLE, so it cannot appear in an exclusion index expression |
+| 2026-10-30 | Add migration `009` instead of editing `004` | Forward-only rule; the NULL/CHECK bug is also a useful teaching example |
+| 2026-10-30 | Maximum booking duration reduced to 4 hours | Requested; one CHECK in migration 010 |
+| 2026-10-30 | Entry fees use a paise ledger with idempotency, state machine, refunds, append-only logs | Requested "real-world" fee transactions; teaches atomicity and idempotency |
+| 2026-10-30 | Fee event retention minimum is 7 days | Requested; enforced by `purge_fee_events_older_than` |
+| 2026-10-30 | Docker no longer auto-runs SQL; `npm run db:setup` is the only schema path | Prevent schema drift between teammates and laptops |
+| 2026-10-30 | `.env` stays local; `.env.example` is committed; `env:init` generates secrets | Git-safe collaboration; no shared credentials |
+| 2026-10-30 | Team members may be invited by roll number without an account | Not every teammate should be forced onto the platform; auto-links later |
+| 2026-10-30 | Access/refresh cookies + double-submit CSRF | v1 stored JWT in localStorage and had no CSRF protection |
+| 2026-10-30 | Refresh tokens rotate on every use; reuse revokes the whole family | Standard session-theft detection |
+| 2026-10-30 | Database cutover deferred to Phase 3 | The old UI cannot run against the v2 schema; do not destroy v1 data until the new UI exists |
+| 2026-10-30 | Warm paper/forest/clay visual system; no gradients, emoji, or fake stats | Requested a non-AI, real-world aesthetic |
+| 2026-10-30 | v1 frontend removed from the working tree | Keep the rebuild clean; history preserves the old screens |
+
+---
+
+## 4.1 Lessons worth keeping
+
+1. **CHECK constraints pass on NULL.** `entry_fee_amount > 0` is `UNKNOWN` when the amount is
+   `NULL`, and PostgreSQL only rejects `FALSE`. Every nullable comparison in a CHECK must say
+   `IS NOT NULL` explicitly. Migration `009` documents the fix.
+2. **Only IMMUTABLE expressions can be indexed.** A changeover expressed as
+   `end_time + interval '15 minutes'` cannot live in an exclusion constraint; a trigger-maintained
+   column can.
+3. **Identity sequences do not roll back.** Verification inserts advanced the sequence even
+   though the transaction rolled back; do not assert on absolute IDs.
+4. **Verify the database directly.** The 30-assertion harness found the fee bug that a UI test
+   would have missed.
+
+---
+
+## 5. Repository conventions
+
+- **Branches:** `main` is always demoable. Work happens on `phase-N-name`.
+- **Commits:** `type(scope): message` — e.g. `feat(bookings): enforce weekend rule`,
+  `docs(dbms): add normalization proofs`.
+- **SQL migrations:** forward-only, numbered, never edited after being applied. A mistake is
+  fixed by a new migration.
+- **Naming:** database `snake_case`; API JSON `camelCase`; React components `PascalCase`.
+- **Errors:** API returns `{ success: false, error: 'Code', message, details? }`; the DB error
+  code is mapped in one middleware, never in controllers.
+
+---
+
+## 6. How to run (v2, once Phase 1 lands)
+
+```powershell
+# from the repository root
+docker compose up -d            # PostgreSQL 16
+cd backend
+npm install
+Copy-Item .env.example .env     # then edit values
+npm run db:setup                # create database, migrate, seed
+npm run admin:create            # creates the single admin account
+npm run dev                     # http://localhost:5000
+```
+
+```powershell
+cd frontend
+npm install
+npm run dev                     # http://localhost:3000
+```
+
+During Phase 0 the schema lives in a scratch database:
+
+```powershell
+cd backend
+$env:DB_NAME = 'seatsync_v2'
+npm run db:reset
+npm run db:seed
+```
+
+---
+
+## 7. Known v1 issues being removed (do not reintroduce)
+
+- Admin registration through a public endpoint that accepted `role: "admin"`.
+- Universal demo passwords and a public admin-registration path.
+- Mock rows returned when a query fails.
+- JWT stored in `localStorage`.
+- Public audit-log and report endpoints.
+- `DbmsLabPage` in the student navigation.
+- Inline styles and hard-coded colors on every page.
+- No foreign-key-aware soft delete for resources.

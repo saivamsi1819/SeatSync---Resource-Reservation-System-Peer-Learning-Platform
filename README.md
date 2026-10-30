@@ -1,162 +1,202 @@
-# SeatSync — Campus Resource Reservation & Peer Learning Platform
-> **DBMS College Project · PostgreSQL 16 · Node.js/Express · React + TypeScript**  
-> *Tagline: Reserve a space. Share a skill. Learn together.*
+# SeatSync
+
+**Campus resource reservation and peer-learning platform for IIITDM Kurnool.**
+
+SeatSync replaces scattered room-booking messages with one account: reserve a classroom, lab, or
+seminar hall for the weekend; run a workshop with a declared entry fee; and borrow lab
+equipment. Every rule is enforced by PostgreSQL, not by a group chat.
+
+![SeatSync landing page](docs/assets/ui/landing.png)
 
 ---
 
-## 📌 Executive Summary & Architecture Overview
+## Status
 
-**SeatSync** solves the twin challenges of campus facility management and peer-to-peer technical knowledge sharing. The core engineering challenge addressed is **strict transaction consistency and concurrency control**: ensuring that simultaneous room reservations, group workshop capacity enrollments, and cascading session cancellations remain strictly consistent even under high-load parallel execution.
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Database schema, constraints, seeds, migrations | Complete |
+| 1 | Authentication API, sessions, CSRF, RBAC foundation | Complete |
+| 2 | Design system, landing, login, register, app shell | Complete |
+| 3 | Campus catalogue, booking flow, images, admin resources | Next |
+| 4 | Peer learning, sessions, waitlist, equipment loans | Planned |
+| 5 | Admin portal and admin-only DBMS lab | Planned |
+| 6 | DBMS documentation, demo script, viva questions | Planned |
+| 7 | Rate limiting, CI, deployment hardening | Planned |
 
-```
-       ┌─────────────────────────────────────────────────────────────┐
-       │                   SeatSync Web Frontend                     │
-       │           React 18 + TypeScript + Vite (Port 3000)          │
-       └──────────────────────────────┬──────────────────────────────┘
-                                      │ REST API / JWT
-       ┌──────────────────────────────▼──────────────────────────────┐
-       │                  Node.js / Express Backend                  │
-       │                   Layered Architecture                      │
-       │   [Routes] ──► [Controllers] ──► [Services] ──► [pg Pool]   │
-       └──────────────────────────────┬──────────────────────────────┘
-                                      │ Connection Pool & Transactions
-       ┌──────────────────────────────▼──────────────────────────────┐
-       │              Docker PostgreSQL 16 Database Engine           │
-       │                                                             │
-       │  • btree_gist Extension & Exclusion Constraints             │
-       │  • Row-Level Locking (SELECT ... FOR UPDATE)                │
-       │  • Multi-Table Foreign Key Consistency                      │
-       │  • Polymorphic Immutable Audit Trails (JSONB)               │
-       └─────────────────────────────────────────────────────────────┘
-```
+Rooms, learning, equipment, and admin screens are marked **Soon** inside the app until their
+phases land.
 
 ---
 
-## 🚀 Quick Start Guide
+## What is built
 
-### Step 1: Start PostgreSQL via Docker
-Ensure Docker Desktop is open and running on your system, then run:
+- **Real accounts** — student self-registration from an IIITDM roll number; email is always
+  `<roll>@iiitk.ac.in`. Exactly one administrator exists, enforced by a partial unique index.
+- **Secure sessions** — bcrypt cost 12, httpOnly access/refresh cookies, hashed revocable
+  sessions, refresh-token rotation with reuse detection, and double-submit CSRF.
+- **Campus catalogue** — 25 provisional rooms, labs, workshops, and seminar halls across CS, EC,
+  ME, and the seminar complex; 11 amenities; 7 equipment items; 8 skills.
+- **Booking rules in the database** — weekends only in IST, no overlaps (GiST exclusion),
+  15-minute changeover, 4-hour maximum, no slot extensions, capacity and seminar minimum
+  occupancy triggers, maintenance conflicts, legal status transitions.
+- **Fees and teams** — individual/team events, team names and member roll numbers (accounts
+  optional at invitation time), paise-based fee ledger, idempotency keys, refunds, append-only
+  fee logs retained for at least seven days.
+- **Resource images** — stored as `BYTEA` in PostgreSQL (BLOB demonstration); the image endpoint
+  arrives in Phase 3.
+- **A new UI** — warm paper/forest editorial design, responsive landing, login, registration,
+  protected dashboard, 404, loading and error states.
+
+---
+
+## Stack
+
+| Layer | Technology |
+|---|---|
+| Database | PostgreSQL 16 (Docker), `btree_gist`, PL/pgSQL triggers, views |
+| Backend | Node.js 22, Express 4, `pg`, zod, helmet, JWT, bcrypt |
+| Frontend | React 18, TypeScript, Vite, React Router 7, lucide-react |
+| Styling | Hand-authored design system with CSS tokens |
+
+No ORM. SQL is intentionally visible because the project is assessed on database design.
+
+---
+
+## Quick start
+
+### 1. PostgreSQL
+
 ```bash
 docker compose up -d
 ```
-*Note: This automatically initializes PostgreSQL 16 on port `5432`, enables the `btree_gist` extension, applies `database/schema.sql`, and populates realistic demo seed data from `database/seed.sql`.*
 
-### Step 2: Backend Setup & Migration
+This starts an empty PostgreSQL 16 instance on port `5432`. Schema and data come from versioned
+migrations, not from Docker init scripts.
+
+### 2. Backend
+
 ```bash
 cd backend
 npm install
-npm run migrate    # Re-applies schema and seed data at any time
-npm run dev        # Starts backend server on http://localhost:5000
+npm run env:init        # creates .env with random JWT and admin secrets
+npm run db:setup        # create database + migrations + seed catalogue
+npm run admin:create    # the single administrator
+npm run dev             # http://localhost:5000
 ```
 
-### Step 3: Frontend Setup
+Open `backend/.env` to read the generated admin password. `.env` is gitignored; never commit it.
+
+### 3. Frontend
+
 ```bash
 cd frontend
 npm install
-npm run dev        # Starts Vite frontend on http://localhost:3000
+npm run dev             # http://localhost:3000
 ```
 
----
+Open `http://localhost:3000`.
 
-## 🔑 Demo Personas & Pre-seeded Accounts
-The platform features an instant **Demo Persona Switcher** in the navigation header so evaluating professors can switch roles with 1 click:
+- Register with a valid roll number: `124cs0024`, `124ec0007`, `225me0011`.
+- Sign in as the administrator with `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `backend/.env`.
 
-| Name | Role | Email | Password | Primary Activity |
-| :--- | :--- | :--- | :--- | :--- |
-| **Alex Chen** | Student / Teacher | `alex.chen@campus.edu` | `password123` | Teaches React 19 & Docker |
-| **Priya Sharma** | Student / Teacher | `priya.sharma@campus.edu` | `password123` | Teaches PostgreSQL Optimization |
-| **Marcus Johnson** | Student / Teacher | `marcus.johnson@campus.edu` | `password123` | Teaches 1-on-1 Python |
-| **Elena Rostova** | Student / Learner | `elena.rostova@campus.edu` | `password123` | Enrolled learner |
-| **Campus Admin** | Administrator | `admin@campus.edu` | `admin123` | Room management & Maintenance |
+> The local development database is currently `seatsync_v2`; cutover to `seatsync_db` happens at
+> the start of Phase 3. A fresh clone uses `seatsync_db` from `.env.example` and works with
+> `npm run db:setup`.
 
 ---
 
-## 🛡️ Core DBMS Transactions & Concurrency Implementation
+## Verification
 
-### Transaction 1: Safe Resource Reservation (Overlapping Conflict Prevention)
-- **Goal:** Prevent two students from booking the same study room/lab for overlapping time slots.
-- **Engine-Level Mechanism:**
-  1. `SELECT ... FOR UPDATE` locks the resource row to serialize concurrent booking and maintenance operations.
-  2. Cross-table check against `resource_maintenance` interval.
-  3. `INSERT INTO reservations` is guarded by the **GiST exclusion constraint**:
-     ```sql
-     CONSTRAINT no_overlapping_reservations EXCLUDE USING gist (
-         resource_id WITH =,
-         tstzrange(start_time, end_time, '[)') WITH &&
-     ) WHERE (status IN ('pending', 'confirmed'));
-     ```
-  4. Any concurrent race condition that evades application checks is immediately rejected with error `23P01`.
-
-### Transaction 2: Accept Learner into Workshop (Capacity Serialization)
-- **Goal:** Prevent over-subscription when only 1 seat remains in a group workshop.
-- **Engine-Level Mechanism:**
-  1. `SELECT ... FROM learning_sessions WHERE session_id = :id FOR UPDATE;`
-  2. `SELECT ... FROM learning_listings WHERE listing_id = :id FOR UPDATE;`
-  3. Verifies listing teacher authorization.
-  4. Counts registered learners: `SELECT COUNT(*) FROM session_participants WHERE session_id = :id AND attendance_status = 'registered';`
-  5. If `count >= max_participants`, transaction issues `ROLLBACK`.
-  6. Otherwise updates request to `accepted` and inserts into `session_participants`.
-
-### Transaction 3: Atomic Session Scheduling with Physical Room Integration
-- **Goal:** Organize a workshop and reserve a physical room simultaneously.
-- **Engine-Level Mechanism:**
-  Executes room lock, maintenance verification, room reservation creation, and session creation inside a **single ACID transaction**. If room booking fails, no orphaned session is left behind.
-
-### Transaction 4: Cascading Session Cancellation
-- **Goal:** When a session is cancelled by a teacher or admin, the linked room reservation must be released atomically.
-- **Engine-Level Mechanism:**
-  ```sql
-  BEGIN;
-  UPDATE learning_sessions SET status = 'cancelled' WHERE session_id = :id;
-  UPDATE reservations SET status = 'cancelled' WHERE reservation_id = :res_id;
-  UPDATE session_participants SET attendance_status = 'cancelled' WHERE session_id = :id;
-  COMMIT;
-  ```
-
----
-
-## 📊 Evaluation Reports (Section 7 Implementation)
-
-Access all queries live via the **DBMS Evaluation Lab** tab in the web interface:
-
-1. **Report A — Most Popular Skills:**
-   ```sql
-   SELECT s.name AS skill, s.category,
-          COUNT(DISTINCT l.listing_id) AS listings, 
-          COUNT(DISTINCT q.request_id) AS requests 
-   FROM skills s 
-   LEFT JOIN learning_listings l ON l.skill_id = s.skill_id AND l.status = 'published'
-   LEFT JOIN learning_requests q ON q.listing_id = l.listing_id 
-   GROUP BY s.skill_id, s.name, s.category 
-   ORDER BY requests DESC, listings DESC;
-   ```
-2. **Report B — Upcoming Sessions with Teachers and Rooms:**
-   Multi-table joins across `learning_sessions`, `learning_listings`, `users`, `reservations`, and `resources`.
-3. **Report C — Top Teachers & Learners Leaderboard:**
-   Ranks students by completed teaching workshops and attended learning sessions.
-4. **Report D — Resource Booking Demand & Total Hours:**
-   Calculates total utilization hours using `SUM(EXTRACT(EPOCH FROM (end_time - start_time)) / 3600)`.
-5. **Report E — Teacher Pending Requests Queue:**
-   Parameterized query for teacher incoming applicant review.
-6. **Report F & G — EXPLAIN ANALYZE & Audit Explorer:**
-   Live execution plan comparisons and polymorphic JSONB audit inspection.
-
----
-
-## 🧪 Concurrency Automated Tests
-
-Run automated test scripts to demonstrate concurrency guarantees during college evaluation:
 ```bash
-# Test Scenario 1: Two parallel users booking Room 1 for identical slot
-npm run test:concurrency --prefix backend
+cd backend
+npm run db:verify       # 53 database constraint and trigger assertions
+npm run test:auth       # 16 authentication/session assertions
+```
 
-# Test Scenario 3: Multiple learners racing for the final seat in a workshop
-npm run test:capacity --prefix backend
+Frontend:
+
+```bash
+cd frontend
+npm run build           # tsc + Vite production build
+```
+
+Screenshots live in [`docs/assets/ui`](docs/assets/ui).
+
+---
+
+## Repository layout
+
+```
+backend/
+  src/
+    app.js                # express app factory
+    server.js             # boot + graceful shutdown
+    config/env.js         # zod-validated environment
+    config/db.js          # pool + withTransaction retries
+    lib/                  # errors, JWT/cookies, async handler
+    middleware/           # auth, CSRF, validation, errors, logging
+    modules/auth/         # register/login/refresh/logout/me
+  scripts/                # env:init, migrations, seed, admin, tests
+database/
+  migrations/             # 001..012, forward-only
+  seeds/                  # IIITDM catalogue, amenities, equipment, skills
+docs/                     # architecture, spec, workflow, DBMS map, design system
+frontend/
+  src/
+    app/                  # router and providers
+    components/           # brand, auth layout, app shell, route guard
+    context/              # session state
+    lib/api.ts            # typed fetch, CSRF, single-flight refresh
+    pages/                # landing, login, register, dashboard, 404
+    index.css             # design tokens and components
 ```
 
 ---
 
-## 📐 Normalization & Integrity Analysis
-- **1NF:** All attributes contain atomic values. No multivalued attributes (e.g. session participants are stored as independent rows, not comma-separated IDs).
-- **2NF:** In `session_participants`, non-key attributes depend on the entire composite primary key `(session_id, learner_id)`.
-- **3NF / BCNF:** Skill categories belong in `skills`, resource metadata belongs in `resources`, and user details belong in `users`. No transitive dependencies exist in `learning_listings` or `reservations`.
+## Security posture
+
+- `.env` is gitignored; only `.env.example` with placeholders is committed.
+- No demo accounts, no universal passwords, no hard-coded administrator credentials.
+- Administrator creation is a local command reading `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+- Passwords are hashed with bcrypt (cost 12); login timing is equalized for unknown accounts.
+- Authorization is server-side on every request; client-side hiding is never trusted.
+- SQL is parameterized; errors are mapped centrally; stack traces are hidden in production.
+- Uploads (Phase 3) will enforce MIME sniffing and a 5 MB limit.
+- Rate limiting is intentionally deferred to Phase 7.
+
+A full pre-push audit, secret policy, history note, and deployment checklist are in
+[SECURITY.md](SECURITY.md). Report security issues privately to the project maintainer rather
+than opening a public issue.
+
+---
+
+## DBMS concepts
+
+The database is the core of the project. A full map of concepts to code and demonstrations is in
+[`docs/dbms/00-concepts-map.md`](docs/dbms/00-concepts-map.md):
+
+ER modelling · functional dependencies · 1NF–BCNF · keys and referential integrity · CHECK and
+exclusion constraints · transactions and ACID · row locking · serialization · isolation levels ·
+deadlocks and retries · B-tree, partial, covering, GIN and GiST indexes · views · PL/pgSQL
+triggers · generated columns · BLOB/CLOB · JSONB · three-valued logic · retention policies.
+
+---
+
+## Documentation
+
+Start with [`docs/README.md`](docs/README.md).
+
+- [Product specification](docs/02-product-spec.md)
+- [Architecture](docs/01-architecture.md)
+- [Project register (FR/DR/NFR, decisions, progress)](docs/04-project-register.md)
+- [Design system and screenshots](docs/05-design-system.md)
+- [Setup and troubleshooting](docs/03-setup.md)
+- [Workflow and decision log](docs/00-workflow.md)
+- [AI/developer handoff](docs/AI_HANDOFF.md)
+
+---
+
+## Roadmap
+
+**Phase 3** connects the UI to the real catalogue: resource list and filters, image endpoint,
+week availability, guided booking, cancellation, and admin resource/maintenance management.

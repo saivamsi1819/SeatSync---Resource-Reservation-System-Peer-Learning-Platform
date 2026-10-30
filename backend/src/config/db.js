@@ -7,90 +7,85 @@ const pool = new Pool({
   user: config.DB_USER,
   password: config.DB_PASSWORD,
   database: config.DB_NAME,
-  max: 20,
+  max: config.DB_POOL_MAX,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
+  application_name: 'seatsync-api',
 });
 
 pool.on('error', (err) => {
-  console.error('[PostgreSQL Pool Error]:', err.message);
+  console.error('[db] idle client error:', err.message);
 });
 
-/**
- * Execute a single parameterized query with timing logs
- */
+const RETRYABLE = new Set(['40001', '40P01']);
+
 async function query(text, params = []) {
-  const start = Date.now();
+  const started = Date.now();
   try {
-    const res = await pool.query(text, params);
-    const duration = Date.now() - start;
-    if (process.env.NODE_ENV !== 'production') {
-      console.log(`[SQL Query] (${duration}ms): ${text.replace(/\s+/g, ' ').trim()}`);
+    const result = await pool.query(text, params);
+    if (config.NODE_ENV === 'development') {
+      console.log(`[sql] ${Date.now() - started}ms ${text.replace(/\s+/g, ' ').trim().slice(0, 160)}`);
     }
-    return res;
+    return result;
   } catch (err) {
-    const duration = Date.now() - start;
-    console.error(`[SQL Error] (${duration}ms): ${err.message} | Query: ${text}`);
+    console.error(`[sql] failed (${err.code || 'unknown'}): ${err.message}`);
     throw err;
   }
 }
 
 /**
- * Acquire a dedicated client for multi-statement transactions (BEGIN/COMMIT/ROLLBACK)
+ * Runs fn inside BEGIN/COMMIT, rolling back on any error. Retries a bounded
+ * number of times on serialization failure (40001) and deadlock (40P01).
  */
-async function getClient() {
-  const client = await pool.connect();
-  const originalQuery = client.query.bind(client);
-  const release = client.release.bind(client);
-
-  // Wrap query for transaction timing
-  client.query = async (...args) => {
-    const start = Date.now();
+async function withTransaction(fn, { retries = 2 } = {}) {
+  for (let attempt = 0; ; attempt += 1) {
+    const client = await pool.connect();
     try {
-      const res = await originalQuery(...args);
-      const duration = Date.now() - start;
-      const text = typeof args[0] === 'string' ? args[0] : args[0]?.text || '';
-      if (process.env.NODE_ENV !== 'production') {
-        console.log(`[TX Query] (${duration}ms): ${text.replace(/\s+/g, ' ').trim()}`);
-      }
-      return res;
+      await client.query('BEGIN');
+      const result = await fn(client);
+      await client.query('COMMIT');
+      return result;
     } catch (err) {
-      const duration = Date.now() - start;
-      console.error(`[TX Error] (${duration}ms): ${err.message}`);
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackErr) {
+        console.error('[db] rollback failed:', rollbackErr.message);
+      }
+
+      if (RETRYABLE.has(err.code) && attempt < retries) {
+        await new Promise((resolve) => setTimeout(resolve, 50 * (attempt + 1)));
+        continue;
+      }
       throw err;
+    } finally {
+      client.release();
     }
-  };
-
-  return { client, release };
-}
-
-/**
- * Test database connectivity and verify btree_gist extension
- */
-async function testConnection() {
-  try {
-    const res = await pool.query('SELECT NOW() as current_time, current_database() as db_name;');
-    const extCheck = await pool.query(
-      "SELECT extname FROM pg_extension WHERE extname = 'btree_gist';"
-    );
-    const hasGist = extCheck.rows.length > 0;
-    return {
-      connected: true,
-      time: res.rows[0].current_time,
-      database: res.rows[0].db_name,
-      btreeGistActive: hasGist,
-    };
-  } catch (err) {
-    return {
-      connected: false,
-      error: err.message,
-    };
   }
 }
 
-module.exports = {
-  pool,
-  query,
-  getClient,
-  testConnection,
-};
+/**
+ * Test database connectivity and schema prerequisites.
+ */
+async function testConnection() {
+  try {
+    const result = await pool.query(`
+      SELECT current_database() AS database,
+             NOW() AS server_time,
+             (SELECT count(*)::int FROM pg_extension WHERE extname = 'btree_gist') AS gist
+    `);
+    return {
+      connected: true,
+      database: result.rows[0].database,
+      serverTime: result.rows[0].server_time,
+      btreeGist: result.rows[0].gist === 1,
+    };
+  } catch (err) {
+    return { connected: false, error: err.message };
+  }
+}
+
+async function close() {
+  await pool.end();
+}
+
+module.exports = { pool, query, withTransaction, testConnection, close };

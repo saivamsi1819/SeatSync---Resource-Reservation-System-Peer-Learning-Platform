@@ -1,0 +1,65 @@
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const cookieParser = require('cookie-parser');
+
+const config = require('./config/env');
+const db = require('./config/db');
+const { requestLogger } = require('./middleware/logger');
+const { attachCsrfToken, requireCsrf } = require('./middleware/csrf');
+const { errorHandler, notFound } = require('./middleware/errorHandler');
+const authRoutes = require('./modules/auth/auth.routes');
+
+function createApp() {
+  const app = express();
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  app.use(helmet());
+  const allowedOrigins = config.CORS_ORIGIN
+    ? config.CORS_ORIGIN.split(',').map((s) => s.trim())
+    : config.NODE_ENV === 'production'
+      ? false
+      : true;
+
+  app.use(
+    cors({
+      origin: allowedOrigins,
+      credentials: true,
+    })
+  );
+  app.use(express.json({ limit: '1mb' }));
+  app.use(cookieParser());
+  app.use(requestLogger);
+  app.use(attachCsrfToken);
+  app.use(requireCsrf);
+
+  app.get('/', (req, res) => {
+    res.json({
+      name: 'SeatSync API',
+      status: 'running',
+      version: '2.0.0-phase1',
+      health: '/api/health',
+    });
+  });
+
+  app.get('/api/health', async (req, res) => {
+    const database = await db.testConnection();
+    res.status(database.connected ? 200 : 503).json({
+      success: database.connected,
+      status: database.connected ? 'ok' : 'database_unavailable',
+      database,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  app.use('/api/auth', authRoutes);
+
+  app.use(notFound);
+  app.use(errorHandler);
+
+  return app;
+}
+
+module.exports = { createApp };

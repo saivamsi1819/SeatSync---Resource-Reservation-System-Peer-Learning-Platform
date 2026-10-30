@@ -1,73 +1,66 @@
-const jwt = require('jsonwebtoken');
-const config = require('../config/env');
 const db = require('../config/db');
+const { AppError } = require('../lib/errors');
+const { ACCESS_COOKIE, verifyAccessToken } = require('../lib/tokens');
 
 /**
- * Authentication Middleware
- * Validates the JWT Bearer token and attaches user to req.user.
- * Resilient against temporary DB reconnection states.
+ * Authenticates from the httpOnly access cookie, or a Bearer token for
+ * non-browser clients. The user is re-read from the database on every request
+ * so deactivation and role changes take effect immediately.
  */
 async function authenticate(req, res, next) {
   try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({
-        success: false,
-        error: 'Unauthorized',
-        message: 'No authorization token provided. Please log in.',
-      });
+    const header = req.get('authorization');
+    const bearer = header && header.startsWith('Bearer ') ? header.slice(7) : null;
+    const token = bearer || req.cookies?.[ACCESS_COOKIE];
+
+    if (!token) {
+      throw new AppError(401, 'UNAUTHENTICATED', 'Please sign in to continue.');
     }
 
-    const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, config.JWT_SECRET);
-
-    // Try fetching live user from DB
+    let payload;
     try {
-      const userResult = await db.query(
-        'SELECT user_id, name, email, role, is_active FROM users WHERE user_id = $1',
-        [decoded.user_id]
-      );
-
-      if (userResult.rows.length > 0) {
-        if (!userResult.rows[0].is_active) {
-          return res.status(401).json({
-            success: false,
-            error: 'Unauthorized',
-            message: 'Account is deactivated.',
-          });
-        }
-        req.user = userResult.rows[0];
-        return next();
+      payload = verifyAccessToken(token);
+    } catch (err) {
+      if (err.name === 'TokenExpiredError') {
+        throw new AppError(401, 'TOKEN_EXPIRED', 'Your session has expired. Please refresh or sign in again.');
       }
-    } catch (dbErr) {
-      // Database connection error: gracefully proceed with verified JWT payload
-      // so session continues uninterrupted
+      throw new AppError(401, 'INVALID_TOKEN', 'Your session is not valid. Please sign in again.');
     }
 
-    // Fallback using cryptographically verified JWT payload
-    req.user = {
-      user_id: decoded.user_id,
-      name: decoded.name || 'Demo User',
-      email: decoded.email,
-      role: decoded.role || 'student',
-      is_active: true,
-    };
+    const result = await db.query(
+      `SELECT user_id, full_name, email, role, roll_number, department, admission_year,
+              program_code, is_active
+         FROM users
+        WHERE user_id = $1;`,
+      [payload.sub]
+    );
 
+    if (result.rowCount === 0) {
+      throw new AppError(401, 'UNAUTHENTICATED', 'Account no longer exists.');
+    }
+
+    const user = result.rows[0];
+    if (!user.is_active) {
+      throw new AppError(403, 'ACCOUNT_DISABLED', 'This account has been deactivated.');
+    }
+
+    req.user = user;
     next();
   } catch (err) {
-    if (err.name === 'TokenExpiredError') {
-      return res.status(401).json({
-        success: false,
-        error: 'TokenExpired',
-        message: 'Your session has expired. Please log in again.',
-      });
-    }
-    return res.status(401).json({
-      success: false,
-      error: 'InvalidToken',
-      message: 'Invalid authorization token.',
-    });
+    next(err);
   }
 }
 
-module.exports = { authenticate };
+function requireRole(...allowedRoles) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return next(new AppError(401, 'UNAUTHENTICATED', 'Please sign in.'));
+    }
+    if (!allowedRoles.includes(req.user.role)) {
+      return next(new AppError(403, 'FORBIDDEN', 'You do not have permission to perform this action.'));
+    }
+    next();
+  };
+}
+
+module.exports = { authenticate, requireRole };

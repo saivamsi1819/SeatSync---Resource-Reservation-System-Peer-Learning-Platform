@@ -1,96 +1,113 @@
+const { AppError } = require('../lib/errors');
+
+function notFound(req, res, next) {
+  next(new AppError(404, 'NOT_FOUND', `No route for ${req.method} ${req.originalUrl}.`));
+}
+
 /**
- * Central Error Handler Middleware
- * Maps PostgreSQL internal constraint codes directly to user-friendly and DBMS-informative responses.
+ * The only place PostgreSQL and domain errors become HTTP responses.
+ * Controllers and services never format error payloads themselves.
  */
 function errorHandler(err, req, res, next) {
-  console.error('[Error Details]:', {
-    message: err.message,
-    code: err.code,
-    detail: err.detail,
-    table: err.table,
-    constraint: err.constraint,
-    stack: process.env.NODE_ENV !== 'production' ? err.stack : undefined,
-  });
+  if (res.headersSent) return next(err);
 
-  // 1. PostgreSQL Exclusion Constraint Violation (Error Code 23P01)
-  // Triggered by GiST exclusion constraint on overlapping reservations
+  if (err instanceof AppError) {
+    return res.status(err.statusCode).json({
+      success: false,
+      error: err.code,
+      message: err.message,
+      ...(err.details ? { details: err.details } : {}),
+    });
+  }
+
+  // Connection-level failures.
+  if (err.code === 'ECONNREFUSED' || err.code === '3D000' || err.code === '57P03') {
+    console.error(`[error] database unavailable: ${err.message}`);
+    return res.status(503).json({
+      success: false,
+      error: 'DATABASE_UNAVAILABLE',
+      message: 'The database is not available. Please try again shortly.',
+    });
+  }
+
+  // Exclusion constraint (overlap / maintenance): 23P01.
   if (err.code === '23P01') {
     return res.status(409).json({
       success: false,
-      error: 'ConflictOverlappingReservation',
-      dbmsRule: 'PostgreSQL EXCLUDE USING gist (resource_id WITH =, tstzrange(start_time, end_time, \'[)\') WITH &&)',
-      message: 'Booking conflict: The requested campus resource is already reserved for this time window. Overlapping reservations are prevented at the database engine level.',
-      detail: err.detail,
+      error: 'BOOKING_CONFLICT',
+      message:
+        'The requested slot conflicts with an existing booking or maintenance window. ' +
+        'A 15-minute changeover is required between bookings.',
     });
   }
 
-  // 2. PostgreSQL Unique Constraint Violation (Error Code 23505)
+  // Unique violation: 23505.
   if (err.code === '23505') {
-    let message = 'A record with these unique details already exists.';
-    if (err.constraint === 'users_email_key') {
-      message = 'An account with this email address is already registered.';
-    } else if (err.constraint?.includes('learning_requests')) {
-      message = 'You have already submitted an active request for this learning listing.';
-    } else if (err.constraint?.includes('learning_sessions_reservation_id_key')) {
-      message = 'This room reservation is already linked to another scheduled session.';
-    } else if (err.constraint?.includes('session_participants_pkey')) {
-      message = 'Learner is already enrolled in this scheduled session.';
-    }
-
+    const messages = {
+      users_email_unique: 'An account with this email already exists.',
+      users_roll_number_unique: 'An account with this roll number already exists.',
+      users_single_admin: 'Only one administrator account is allowed.',
+      fee_transactions_idempotency_key_key: 'This payment was already submitted.',
+      learning_requests_live_unique: 'You already have an active request for this listing.',
+      registration_members_roll_unique: 'This roll number is already in the team.',
+      session_participants_pkey: 'This learner is already enrolled.',
+    };
     return res.status(409).json({
       success: false,
-      error: 'DuplicateResource',
-      dbmsRule: `UNIQUE constraint '${err.constraint}' violated`,
-      message,
-      detail: err.detail,
+      error: 'DUPLICATE',
+      message: messages[err.constraint] || 'This record already exists.',
     });
   }
 
-  // 3. PostgreSQL Check Constraint Violation (Error Code 23514)
+  // CHECK violation: 23514. Trigger messages are intentionally user-facing.
   if (err.code === '23514') {
-    let message = 'Validation rule failed in database check constraint.';
-    if (err.constraint?.includes('end_time')) {
-      message = 'Invalid time range: End time must be strictly later than start time.';
-    } else if (err.constraint?.includes('max_participants') || err.constraint?.includes('capacity')) {
-      message = 'Capacity rule violated: Group sessions must have 2+ participants, and capacity must be positive.';
-    }
-
     return res.status(400).json({
       success: false,
-      error: 'CheckConstraintViolation',
-      dbmsRule: `CHECK constraint '${err.constraint}' failed`,
-      message,
+      error: 'RULE_VIOLATION',
+      message: err.message || 'A database rule rejected this change.',
     });
   }
 
-  // 4. PostgreSQL Foreign Key Constraint Violation (Error Code 23503)
+  // Foreign key: 23503.
   if (err.code === '23503') {
     return res.status(400).json({
       success: false,
-      error: 'ForeignKeyViolation',
-      dbmsRule: `FOREIGN KEY '${err.constraint}' failed on table '${err.table}'`,
-      message: 'The referenced user, resource, skill, or session does not exist in the database.',
-      detail: err.detail,
+      error: 'REFERENCE_ERROR',
+      message: 'A referenced record does not exist.',
     });
   }
 
-  // 5. PostgreSQL Deadlock Detected (Error Code 40P01)
-  if (err.code === '40P01') {
+  // NOT NULL: 23502.
+  if (err.code === '23502') {
+    return res.status(400).json({
+      success: false,
+      error: 'MISSING_FIELD',
+      message: `The field "${err.column}" is required.`,
+    });
+  }
+
+  // Serialization failure / deadlock: 40001, 40P01.
+  if (err.code === '40001' || err.code === '40P01') {
     return res.status(409).json({
       success: false,
-      error: 'DeadlockDetected',
-      dbmsRule: 'PostgreSQL deadlock detector aborted the transaction to preserve consistency',
-      message: 'Concurrent resource contention detected. Please retry your request.',
+      error: 'CONCURRENCY_CONFLICT',
+      message: 'A concurrent request conflicted with yours. Please retry.',
     });
   }
 
-  // 6. Custom Application Errors (with statusCode)
-  const status = err.statusCode || 500;
-  return res.status(status).json({
+  console.error('[error]', {
+    requestId: req.id,
+    name: err.name,
+    message: err.message,
+    code: err.code,
+    stack: process.env.NODE_ENV === 'production' ? undefined : err.stack,
+  });
+
+  return res.status(500).json({
     success: false,
-    error: err.name || 'InternalServerError',
-    message: err.message || 'An unexpected server error occurred.',
+    error: 'INTERNAL_ERROR',
+    message: 'An unexpected error occurred.',
   });
 }
 
-module.exports = { errorHandler };
+module.exports = { errorHandler, notFound };

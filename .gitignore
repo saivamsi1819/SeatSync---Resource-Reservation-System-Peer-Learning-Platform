@@ -2,6 +2,7 @@
 # Dependencies
 # ========================
 node_modules/
+.npm-cache/
 .pnp
 .pnp.js
 
@@ -77,6 +78,10 @@ docker-compose.override.yml
 *.db
 uploads/
 tmp/
+# Local database dumps may contain personal data; never commit them.
+database/backups/
+*.dump
+*.backup
 
 # ========================
 # Misc

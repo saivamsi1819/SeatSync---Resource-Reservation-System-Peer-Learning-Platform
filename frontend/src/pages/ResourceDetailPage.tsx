@@ -54,6 +54,7 @@ export function ResourceDetailPage() {
   const [hasEntryFee, setHasEntryFee] = useState(false);
   const [entryFeeAmount, setEntryFeeAmount] = useState('');
   const [entryFeeDetails, setEntryFeeDetails] = useState('');
+  const [isPublicEvent, setIsPublicEvent] = useState(true);
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -175,6 +176,7 @@ export function ResourceDetailPage() {
         participationMode,
         maxTeamSize: participationMode === 'team' ? Number(maxTeamSize) : 1,
         feeBasis: participationMode === 'team' ? 'per_person' : 'per_person',
+        isPublicEvent,
       });
       setConfirmed(result);
     } catch (err) {
@@ -441,6 +443,11 @@ export function ResourceDetailPage() {
               </div>
             )}
           </div>
+
+          <label className="checkbox-field">
+            <input type="checkbox" checked={isPublicEvent} onChange={(event) => setIsPublicEvent(event.target.checked)} />
+            <span><strong>Publish this as a campus event</strong><small>Students can register and you will see the live count.</small></span>
+          </label>
 
           <label className="checkbox-field">
             <input

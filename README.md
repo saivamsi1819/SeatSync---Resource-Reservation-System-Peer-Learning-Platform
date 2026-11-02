@@ -1,10 +1,10 @@
 # SeatSync
 
-**Campus resource reservation and peer-learning platform for IIITDM Kurnool.**
+**Campus events, room reservation, and peer-study platform for IIITDM Kurnool.**
 
-SeatSync replaces scattered room-booking messages with one account: reserve a classroom, lab, or
-seminar hall for the weekend; run a workshop with a declared entry fee; and borrow lab
-equipment. Every rule is enforced by PostgreSQL, not by a group chat.
+SeatSync turns booked rooms and labs into registerable campus events. Small peer-learning events
+meet in the library, list their time in IST, and fill four first-come-first-served places; larger
+teaching uses a booked classroom or lab.
 
 ![SeatSync landing page](docs/assets/ui/landing.png)
 
@@ -17,14 +17,13 @@ equipment. Every rule is enforced by PostgreSQL, not by a group chat.
 | 0 | Database schema, constraints, seeds, migrations | Complete |
 | 1 | Authentication API, sessions, CSRF, RBAC foundation | Complete |
 | 2 | Design system, landing, login, register, app shell | Complete |
-| 3 | Campus catalogue, booking flow, images, admin resources | Next |
-| 4 | Peer learning, sessions, waitlist, equipment loans | Planned |
+| 3 | Campus catalogue, booking flow, images, admin resources | Complete |
+| 4 | Peer learning, sessions, waitlist, equipment loans | Complete |
 | 5 | Admin portal and admin-only DBMS lab | Planned |
 | 6 | DBMS documentation, demo script, viva questions | Planned |
 | 7 | Rate limiting, CI, deployment hardening | Planned |
 
-Rooms, learning, equipment, and admin screens are marked **Soon** inside the app until their
-phases land.
+The room, learning, and equipment screens are live. The administrator portal arrives in Phase 5.
 
 ---
 

@@ -13,8 +13,8 @@ read this file plus `docs/AI_HANDOFF.md` and continue without guessing.
 | 0 | Specification, design direction, database foundation | **Complete** |
 | 1 | Backend foundation, real authentication and authorization | **Complete** |
 | 2 | Design system, app shell, routing, onboarding | **Built — awaiting visual review** |
-| 3 | Campus catalogue and booking flow | Next |
-| 4 | Peer learning, sessions, waitlist, equipment | Not started |
+| 3 | Campus catalogue and booking flow | **Complete** |
+| 4 | Peer learning, sessions, waitlist, equipment | **Complete** |
 | 5 | Admin portal and DBMS lab | Not started |
 | 6 | DBMS documentation package and demo script | Not started |
 | 7 | Hardening: tests, CI, rate limiting, deployment notes | Not started |
@@ -114,7 +114,7 @@ Delivered:
   auth API, and captures are in `docs/assets/ui/`. Vite's own build is blocked inside this agent
   sandbox by its esbuild child-process restriction; run `npm run build` on the host.
 
-Next: Phase 4 adds peer learning, sessions, the waitlist, and equipment loans.
+Next: Phase 5 adds the administrator portal and DBMS lab.
 
 ### Phase 3 — Campus catalogue and bookings (complete)
 
@@ -137,11 +137,15 @@ Delivered:
 
 Admin resource **UI** remains Phase 5; the admin APIs are live and tested.
 
-### Phase 4 — Learning, equipment, waitlist
+### Phase 4 — Learning, equipment, waitlist (complete)
 
-- Listings, requests, sessions, capacity concurrency.
-- Waitlist promotion with `SKIP LOCKED`.
-- Equipment catalogue and loan transactions.
+Delivered:
+
+- Library peer-learning catalogue with full-text search, skill categories, required IST times, and four first-come-first-served learner registrations. A capacity trigger locks the listing row and rejects a fifth registration.
+- Equipment catalogue, stock-aware loan creation, personal loan history, overdue visibility, and returns that restore stock in the same transaction.
+- Learning and Equipment pages that reuse the existing paper/forest UI system.
+
+Start PostgreSQL and run the backend integration suites before demoing; the implementation environment had no database listening on port 5432 during final validation.
 
 ### Phase 5 — Admin portal and DBMS lab
 
@@ -184,6 +188,9 @@ Admin resource **UI** remains Phase 5; the admin APIs are live and tested.
 | 2026-10-30 | Database cutover deferred to Phase 3 | The old UI cannot run against the v2 schema; do not destroy v1 data until the new UI exists |
 | 2026-10-30 | Warm paper/forest/clay visual system; no gradients, emoji, or fake stats | Requested a non-AI, real-world aesthetic |
 | 2026-10-30 | v1 frontend removed from the working tree | Keep the rebuild clean; history preserves the old screens |
+| 2026-11-02 | Unify booked spaces and teaching as campus events; keep library peer study small | A room/lab booking is the source of truth for a larger event, registrations use the existing capacity-safe ledger, and small study groups do not consume classroom inventory |
+| 2026-11-02 | Simplify peer learning to library events with four FCFS registrations and IST times | Removes teacher approval friction; the database serializes the four-place limit and the UI states registration directly on the event card |
+| 2026-11-02 | Add host cancellation and attendee unregistration | Organizers retain control of their resources/events, while released learner and event places become available immediately |
 
 ---
 

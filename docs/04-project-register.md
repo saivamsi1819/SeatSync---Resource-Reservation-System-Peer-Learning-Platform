@@ -7,7 +7,7 @@
 > "Done" for a database rule means it is enforced and covered by `npm run db:verify`; the API
 > and UI may still be pending, which is noted in the phase column.
 
-Last updated: **2026-10-30, end of Phase 0**.
+Last updated: **2026-11-02, end of Phase 4 implementation**.
 
 ---
 
@@ -82,12 +82,13 @@ Last updated: **2026-10-30, end of Phase 0**.
 
 | ID | Requirement | Enforced by / where | Phase | Status |
 |---|---|---|---|---|
-| FR-46 | Students publish listings (skill, title, description, individual/group, capacity) | `learning_listings` | 0 (DB), 4 (API/UI) | Partial |
-| FR-47 | Students submit requests; teachers accept or reject them | `learning_requests` + state checks | 0 (DB), 4 | Partial |
-| FR-48 | A session can be scheduled together with a room reservation atomically | `learning_sessions` + service transaction | 0 (DB), 4 | Partial |
+| FR-46 | Students publish library learning events with a title, description, IST start/end time, and capacity ≤4 | `learning_listings` | 0 (DB), 4 (API/UI) | Done |
+| FR-47 | Students register directly for a timed library learning event; the first four registrations succeed | `learning_requests` + row lock + capacity trigger | 0 (DB), 4 | Done |
+| FR-48 | Larger teaching uses a booked classroom/lab public event, not a library learning listing | `reservations` + event registration service | 3–4 | Done |
 | FR-49 | Session times must match the linked reservation; teacher ownership is checked | `validate_session_reservation()` | 0 | Done |
-| FR-50 | Capacity cannot be oversold; the last seat is serialized | Row locks + capacity check (Phase 4) | 4 | Planned |
-| FR-51 | Waitlist with automatic promotion on cancellation (`SKIP LOCKED`) | `session_waitlist` | 0 (DB), 4 | Partial |
+| FR-50 | Library-event capacity cannot be oversold; the fifth registration is rejected | Listing-row lock + capacity trigger | 4 | Done |
+| FR-51 | Library peer learning uses direct FCFS registration; no approval queue or waitlist | `learning_requests` registration rows | 4 | Done |
+| FR-51a | Hosts can cancel library learning events; learners and event attendees can unregister and release their place | ownership-scoped API + registration state transitions | 3–4 | Done |
 | FR-52 | Learners can review only sessions they attended and that are completed | `validate_review()` | 0 | Done |
 | FR-53 | Full-text search over listings | `search_vector` + GIN index | 0 (DB), 4 (UI) | Partial |
 | FR-54 | In-app notifications for request/session/waitlist events | `notifications` | 0 (DB), 4/5 | Partial |
@@ -218,9 +219,13 @@ Last updated: **2026-10-30, end of Phase 0**.
    captures are in `docs/assets/ui/`. Vite's own build is blocked only by the agent sandbox's
    esbuild child-process restriction; run it on the host.
 
-### Phase 3 — next
+### Phase 3 — complete
 
-See `00-workflow.md` for scope and exit criteria per phase.
+Catalogue, room detail/schedule/image endpoints, booking/cancellation, My Bookings, and the admin resource/maintenance APIs are implemented.
+
+### Phase 4 — complete
+
+Library learning events with direct four-place FCFS registration and IST timing, plus transactional equipment loans and returns, are implemented with matching student UI.
 
 ---
 

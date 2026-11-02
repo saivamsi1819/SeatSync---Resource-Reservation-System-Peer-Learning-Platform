@@ -10,6 +10,9 @@ import { DashboardPage } from '../pages/DashboardPage';
 import { ResourcesPage } from '../pages/ResourcesPage';
 import { ResourceDetailPage } from '../pages/ResourceDetailPage';
 import { BookingsPage } from '../pages/BookingsPage';
+import { LearningPage } from '../pages/LearningPage';
+import { EquipmentPage } from '../pages/EquipmentPage';
+import { EventsPage } from '../pages/EventsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 function ScrollToTop() {
@@ -37,6 +40,9 @@ export default function App() {
               <Route path="rooms" element={<ResourcesPage />} />
               <Route path="rooms/:resourceId" element={<ResourceDetailPage />} />
               <Route path="bookings" element={<BookingsPage />} />
+              <Route path="learning" element={<LearningPage />} />
+              <Route path="equipment" element={<EquipmentPage />} />
+              <Route path="events" element={<EventsPage />} />
             </Route>
           </Route>
           <Route path="*" element={<NotFoundPage />} />

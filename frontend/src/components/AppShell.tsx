@@ -38,12 +38,9 @@ export function AppShell() {
             <NavLink to="/app/bookings" className="app-nav-link">
               My bookings
             </NavLink>
-            <span className="app-nav-link is-disabled" aria-disabled="true">
-              Learning <span className="app-nav-soon">Soon</span>
-            </span>
-            <span className="app-nav-link is-disabled" aria-disabled="true">
-              Equipment <span className="app-nav-soon">Soon</span>
-            </span>
+            <NavLink to="/app/events" className="app-nav-link">Events</NavLink>
+            <NavLink to="/app/learning" className="app-nav-link">Learning</NavLink>
+            <NavLink to="/app/equipment" className="app-nav-link">Equipment</NavLink>
             {user?.role === 'admin' && (
               <span className="app-nav-link is-disabled" aria-disabled="true">
                 Admin <span className="app-nav-soon">Soon</span>

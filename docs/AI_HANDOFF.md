@@ -1,29 +1,21 @@
 # AI / developer handoff
 
-> Last updated: **Phase 2 built (awaiting visual review)**.
+> Last updated: **Phases 3 and 4 implemented (database-backed verification still required locally)**.
 > Read this before changing anything. Then read `docs/00-workflow.md` and
 > `docs/02-product-spec.md`.
 
 ## 1. Where things stand
 
-- **Phase 0 and Phase 1 are complete. Phase 2 is built and ready for visual review.**
-- Database: 12 migrations applied to **`seatsync_v2`**; 53/53 schema assertions pass.
-- API: auth endpoints only (`/api/auth/csrf`, `/register`, `/login`, `/refresh`, `/logout`,
-  `/me`) plus `/api/health`; 16/16 auth assertions pass.
-- Frontend: new landing, login, registration, protected app shell, dashboard, and 404.
+- **Phases 0 through 4 are implemented.**
+- Database: migrations through **`015_library_learning_registration.sql`** are applied to `seatsync_db`.
+- API: authentication, resources, bookings, public events, library learning, and equipment routes are implemented.
+- Frontend: landing, authentication, rooms, bookings, events, library learning, and equipment use the paper/forest system.
   The v1 screens were removed from the working tree (git history has them).
-- The app still uses `seatsync_v2`; cutover to `seatsync_db` is Phase 3.
-- Rooms, learning, equipment, and admin screens are labelled "Soon" and are not implemented.
+- Peer learning is a timed IST library event with four first-come-first-served registrations; it has no teacher-approval workflow. Teaching for more than four students is a public event attached to a booked room/lab.
 
 ## 2. The next action
 
-Start **Phase 3**:
-
-1. Cut over `.env` and the migration/seed run to `seatsync_db`.
-2. Build resource APIs: catalogue, filters, schedule, image endpoint.
-3. Build the booking flow and "My bookings" screens against the real schema.
-4. Admin resource CRUD and maintenance.
-5. Replace the dashboard "Soon" cards with live counts.
+Start **Phase 5**: admin dashboard, user/report pages, maintenance management UI, and the admin-only DBMS inspection lab. Preserve the student UI design.
 
 ## 3. Invariants — do not break
 

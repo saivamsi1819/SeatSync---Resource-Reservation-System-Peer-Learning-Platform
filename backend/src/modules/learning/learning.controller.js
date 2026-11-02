@@ -1,0 +1,18 @@
+const service=require('./learning.service'); const { AppError }=require('../../lib/errors');
+const id=(value)=>{const n=Number(value);if(!Number.isInteger(n)||n<1)throw new AppError(400,'INVALID_ID','A valid numeric id is required.');return n;};
+exports.skills=async(req,res)=>res.json({success:true,data:await service.listSkills()});
+exports.listings=async(req,res)=>res.json({success:true,data:await service.listListings({search:req.query.search,skillId:req.query.skillId?Number(req.query.skillId):undefined})});
+exports.mine=async(req,res)=>res.json({success:true,data:await service.listListings({mine:true,userId:req.user.user_id})});
+exports.createListing=async(req,res)=>res.status(201).json({success:true,data:await service.createListing(req.user.user_id,req.body)});
+exports.request=async(req,res)=>{const requestId=await service.createRequest(req.user.user_id,id(req.params.listingId),req.body.message);res.status(201).json({success:true,data:{requestId}});};
+exports.register=async(req,res)=>res.status(201).json({success:true,data:{registrationId:await service.registerForListing(req.user.user_id,id(req.params.listingId))}});
+exports.unregister=async(req,res)=>{await service.unregisterFromListing(req.user.user_id,id(req.params.listingId));res.json({success:true});};
+exports.cancelListing=async(req,res)=>{await service.cancelListing(req.user.user_id,id(req.params.listingId));res.json({success:true});};
+exports.myRequests=async(req,res)=>res.json({success:true,data:await service.listRequests(req.user.user_id)});
+exports.received=async(req,res)=>res.json({success:true,data:await service.listRequests(req.user.user_id,true)});
+exports.decide=async(req,res)=>{await service.decideRequest(req.user.user_id,id(req.params.requestId),req.body.decision);res.json({success:true});};
+exports.schedule=async(req,res)=>res.status(201).json({success:true,data:await service.createSession(req.user.user_id,id(req.params.listingId),req.body)});
+exports.sessions=async(req,res)=>res.json({success:true,data:await service.listSessions(req.user.user_id)});
+exports.mySessions=async(req,res)=>res.json({success:true,data:await service.listMySessions(req.user.user_id)});
+exports.enrol=async(req,res)=>res.json({success:true,data:await service.enrollRequest(req.user.user_id,id(req.params.requestId))});
+exports.leave=async(req,res)=>res.json({success:true,data:await service.leaveSession(req.user.user_id,id(req.params.sessionId))});

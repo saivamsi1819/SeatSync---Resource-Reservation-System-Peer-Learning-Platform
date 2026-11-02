@@ -22,6 +22,7 @@ const createBookingSchema = z
     participationMode: z.enum(['individual', 'team']).optional().default('individual'),
     maxTeamSize: z.coerce.number().int().min(1).max(20).optional().default(1),
     feeBasis: z.enum(['per_person', 'per_team']).optional().default('per_person'),
+    isPublicEvent: z.boolean().optional().default(false),
   })
   .strict()
   .superRefine((value, context) => {

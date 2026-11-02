@@ -156,8 +156,8 @@ async function createBooking(userId, input) {
       `INSERT INTO reservations
          (user_id, resource_id, title, description, purpose, expected_attendees,
           start_time, end_time, has_entry_fee, entry_fee_amount, entry_fee_details,
-          is_credit_bearing, participation_mode, max_team_size, fee_basis)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+          is_credit_bearing, participation_mode, max_team_size, fee_basis, is_public_event)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
        RETURNING reservation_id;`,
       [
         userId,
@@ -175,6 +175,7 @@ async function createBooking(userId, input) {
         input.participationMode,
         input.maxTeamSize,
         input.feeBasis,
+        input.isPublicEvent,
       ]
     );
 

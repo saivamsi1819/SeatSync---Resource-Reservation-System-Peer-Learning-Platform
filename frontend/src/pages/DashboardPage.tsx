@@ -46,7 +46,8 @@ export function DashboardPage() {
       icon: BookOpen,
       title: 'Find a session',
       body: 'Join a peer-learning workshop or offer one of your own.',
-      phase: 'Phase 4',
+      phase: 'Live',
+      to: '/app/learning',
     },
   ];
 
@@ -160,7 +161,7 @@ export function DashboardPage() {
             <h2>Phase 3 live</h2>
             <p className="panel-text">
               The catalogue, availability, booking transaction, and cancellation flow are now
-              connected to PostgreSQL. Peer learning and equipment arrive in Phase 4.
+            connected to PostgreSQL. Peer learning and equipment are now live too.
             </p>
           </section>
         </aside>

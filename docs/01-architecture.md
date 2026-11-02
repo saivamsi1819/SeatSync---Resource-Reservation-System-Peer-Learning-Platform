@@ -40,7 +40,7 @@ backend/
       auth/                 # routes, controller, service, schema
       resources/            # catalogue, images, maintenance
       bookings/             # reservations + availability
-      learning/             # listings, requests, sessions, waitlist
+      learning/             # timed library events and four-place FCFS registration
       equipment/            # catalogue + loans
       admin/                # users, stats, lab
     lib/

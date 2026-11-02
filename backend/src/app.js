@@ -12,6 +12,9 @@ const authRoutes = require('./modules/auth/auth.routes');
 const resourceRoutes = require('./modules/resources/resource.routes');
 const bookingRoutes = require('./modules/bookings/booking.routes');
 const adminRoutes = require('./modules/admin/admin.routes');
+const learningRoutes = require('./modules/learning/learning.routes');
+const equipmentRoutes = require('./modules/equipment/equipment.routes');
+const eventRoutes = require('./modules/events/event.routes');
 
 function createApp() {
   const app = express();
@@ -61,6 +64,9 @@ function createApp() {
   app.use('/api/resources', resourceRoutes);
   app.use('/api/bookings', bookingRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/learning', learningRoutes);
+  app.use('/api/equipment', equipmentRoutes);
+  app.use('/api/events', eventRoutes);
 
   app.use(notFound);
   app.use(errorHandler);

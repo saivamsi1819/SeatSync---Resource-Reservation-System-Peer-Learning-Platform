@@ -216,16 +216,14 @@ authority.
 
 ---
 
-## 6. Peer learning (kept from v1, cleaned up)
+## 6. Unified events and peer study
 
-- Students publish a **listing** (skill, title, description, individual/group, capacity).
-- Other students submit a **request**; the teacher accepts or rejects it.
-- A **session** is scheduled by the teacher, optionally in a reserved room. The room booking
-  and session creation happen in one transaction.
-- Capacity is enforced with row locks; the last seat cannot be sold twice.
-- A **waitlist** is promoted automatically when a participant cancels (Phase 4).
-- Sessions in a physical room follow the weekend rule through their reservation; online
-  sessions may be scheduled on any day.
+- A student who books a room, lab, workshop, or hall can publish that confirmed booking as a campus event. Other students register for it; the organiser sees the live registered count. Registration capacity is transactionally enforced against the booked room capacity.
+- Peer-learning events are intentionally small and always meet in the **library**. They have a published IST start/end time and up to **four** learner places; registration is immediate and strictly first-come-first-served.
+- Anyone teaching more than four learners must book a classroom/lab and publish it as a campus event; it is not a library peer-learning event.
+- Hosts may cancel their own library learning events. A registered learner may unregister; the
+  released place is immediately available to the next learner who registers. Event registrants
+  may likewise unregister, while room-booking cancellation remains available to the organiser.
 
 ---
 

@@ -2169,6 +2169,47 @@ svg {
 }
 
 /* --------------------------------------------------------------------------
+   Learning and equipment
+   -------------------------------------------------------------------------- */
+
+.learning-form { margin: 0 0 24px; }
+.form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.field-wide { grid-column: 1 / -1; }
+.form-actions, .inline-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.learning-grid, .equipment-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+.learning-card, .equipment-card, .session-card, .compact-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); }
+.learning-card, .equipment-card { display: flex; flex-direction: column; align-items: flex-start; padding: 20px; }
+.learning-card-top, .equipment-top { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 15px; }
+.learning-card h2, .equipment-card h2 { font-size: 22px; margin-bottom: 8px; }
+.learning-card > p, .equipment-card > p { flex: 1; font-size: 13px; color: var(--ink-2); line-height: 1.6; }
+.learning-meta { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; font-size: 11.5px; color: var(--muted); }
+.learning-meta span, .session-card p { display: inline-flex; align-items: center; gap: 5px; }
+.listing-owner { margin-top: 17px; font-family: var(--font-mono); font-size: 10px; color: var(--forest); text-transform: uppercase; letter-spacing: .06em; }
+.learning-section { margin-top: 32px; }
+.compact-list { display: grid; gap: 10px; }
+.compact-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 17px; }
+.compact-card h3 { font-size: 16px; margin-bottom: 3px; }
+.compact-card p { font-size: 12px; color: var(--muted); }
+.session-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.session-card { padding: 18px; }
+.session-card h3 { font-size: 18px; margin: 12px 0 7px; }
+.session-card p { margin-top: 4px; font-size: 11.5px; color: var(--muted); }
+.equipment-card .feature-icon { margin-bottom: 15px; }
+.success-icon { color: var(--success); }
+.alert-success { margin: 0 0 16px; background: var(--success-soft); color: var(--success); }
+
+@media (max-width: 850px) {
+  .learning-grid, .equipment-grid, .session-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+  .learning-grid, .equipment-grid, .session-grid, .form-grid { grid-template-columns: 1fr; }
+  .compact-card { align-items: flex-start; flex-direction: column; }
+  .compact-card .btn, .compact-card .inline-actions { margin-top: 3px; }
+}
+
+/* --------------------------------------------------------------------------
    Modal
    -------------------------------------------------------------------------- */
 

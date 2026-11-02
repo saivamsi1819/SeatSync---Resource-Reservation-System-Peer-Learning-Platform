@@ -86,6 +86,15 @@ function errorHandler(err, req, res, next) {
     });
   }
 
+  // Payload too large (body-parser / image upload limit).
+  if (err.type === 'entity.too.large' || err.status === 413) {
+    return res.status(413).json({
+      success: false,
+      error: 'PAYLOAD_TOO_LARGE',
+      message: 'The uploaded payload is too large. Images must be 5 MB or smaller.',
+    });
+  }
+
   // Serialization failure / deadlock: 40001, 40P01.
   if (err.code === '40001' || err.code === '40P01') {
     return res.status(409).json({

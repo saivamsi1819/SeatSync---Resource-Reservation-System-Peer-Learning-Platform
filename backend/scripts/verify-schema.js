@@ -65,8 +65,8 @@ async function expectSuccess(client, name, sql, params) {
 
   // ---- identity -----------------------------------------------------------
   const s1 = await client.query(
-    `INSERT INTO users (full_name, email, password_hash, role, roll_number)
-     VALUES ('Test Student', '124cs0024@iiitk.ac.in', 'x', 'student', '124cs0024')
+    `INSERT INTO users (full_name, first_name, last_name, email, password_hash, role, roll_number)
+     VALUES ('Test Student', 'Test', 'Student', '124cs0024@iiitk.ac.in', 'x', 'student', '124cs0024')
      RETURNING user_id, department, admission_year, program_code;`
   );
   ok(
@@ -80,8 +80,8 @@ async function expectSuccess(client, name, sql, params) {
   await expectError(
     client,
     'student email must equal roll@iiitk.ac.in',
-    `INSERT INTO users (full_name, email, password_hash, role, roll_number)
-     VALUES ('Bad', 'someone@example.com', 'x', 'student', '124cs0099')`,
+    `INSERT INTO users (full_name, first_name, last_name, email, password_hash, role, roll_number)
+     VALUES ('Bad Email', 'Bad', 'Email', 'someone@example.com', 'x', 'student', '124cs0099')`,
     [],
     '23514'
   );
@@ -89,8 +89,8 @@ async function expectSuccess(client, name, sql, params) {
   await expectError(
     client,
     'invalid roll format rejected',
-    `INSERT INTO users (full_name, email, password_hash, role, roll_number)
-     VALUES ('Bad', '124xx0099@iiitk.ac.in', 'x', 'student', '124xx0099')`,
+    `INSERT INTO users (full_name, first_name, last_name, email, password_hash, role, roll_number)
+     VALUES ('Bad Roll', 'Bad', 'Roll', '124xx0099@iiitk.ac.in', 'x', 'student', '124xx0099')`,
     [],
     '23514'
   );
@@ -98,8 +98,8 @@ async function expectSuccess(client, name, sql, params) {
   await expectError(
     client,
     'admin cannot carry a roll number',
-    `INSERT INTO users (full_name, email, password_hash, role, roll_number)
-     VALUES ('Bad Admin', 'bad-admin@iiitk.ac.in', 'x', 'admin', '124cs0099')`,
+    `INSERT INTO users (full_name, first_name, last_name, email, password_hash, role, roll_number)
+     VALUES ('Bad Admin', 'Bad', 'Admin', 'bad-admin@iiitk.ac.in', 'x', 'admin', '124cs0099')`,
     [],
     '23514'
   );
@@ -115,8 +115,9 @@ async function expectSuccess(client, name, sql, params) {
     adminId = existingAdmin.rows[0].user_id;
   } else {
     const admin = await client.query(
-      `INSERT INTO users (full_name, email, password_hash, role)
-       VALUES ('Admin', 'admin@iiitk.ac.in', 'x', 'admin') RETURNING user_id;`
+      `INSERT INTO users (full_name, first_name, last_name, email, password_hash, role)
+       VALUES ('Admin User', 'Admin', 'User', 'admin@iiitk.ac.in', 'x', 'admin')
+       RETURNING user_id;`
     );
     adminId = admin.rows[0].user_id;
   }
@@ -124,15 +125,15 @@ async function expectSuccess(client, name, sql, params) {
   await expectError(
     client,
     'only one admin allowed',
-    `INSERT INTO users (full_name, email, password_hash, role)
-     VALUES ('Second Admin', 'admin2@iiitk.ac.in', 'x', 'admin')`,
+    `INSERT INTO users (full_name, first_name, last_name, email, password_hash, role)
+     VALUES ('Second Admin', 'Second', 'Admin', 'admin2@iiitk.ac.in', 'x', 'admin')`,
     [],
     '23505'
   );
 
   const s2 = await client.query(
-    `INSERT INTO users (full_name, email, password_hash, role, roll_number)
-     VALUES ('Second Student', '124ec0007@iiitk.ac.in', 'x', 'student', '124ec0007')
+    `INSERT INTO users (full_name, first_name, last_name, email, password_hash, role, roll_number)
+     VALUES ('Second Student', 'Second', 'Student', '124ec0007@iiitk.ac.in', 'x', 'student', '124ec0007')
      RETURNING user_id;`
   );
   const student2 = s2.rows[0].user_id;
@@ -453,8 +454,8 @@ async function expectSuccess(client, name, sql, params) {
   // ---- fees, teams, payments ---------------------------------------------
   const student3 = (
     await client.query(
-      `INSERT INTO users (full_name, email, password_hash, role, roll_number)
-       VALUES ('Third Student', '124me0003@iiitk.ac.in', 'x', 'student', '124me0003')
+      `INSERT INTO users (full_name, first_name, last_name, email, password_hash, role, roll_number)
+       VALUES ('Third Student', 'Third', 'Student', '124me0003@iiitk.ac.in', 'x', 'student', '124me0003')
        RETURNING user_id;`
     )
   ).rows[0].user_id;
@@ -560,8 +561,8 @@ async function expectSuccess(client, name, sql, params) {
   );
 
   await client.query(
-    `INSERT INTO users (full_name, email, password_hash, role, roll_number)
-     VALUES ('Pending Member', '124cs0099@iiitk.ac.in', 'x', 'student', '124cs0099');`
+    `INSERT INTO users (full_name, first_name, last_name, email, password_hash, role, roll_number)
+     VALUES ('Pending Member', 'Pending', 'Member', '124cs0099@iiitk.ac.in', 'x', 'student', '124cs0099');`
   );
   const linkedMember = await client.query(
     `SELECT user_id FROM registration_members

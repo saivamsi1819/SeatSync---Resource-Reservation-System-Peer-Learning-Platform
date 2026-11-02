@@ -32,9 +32,12 @@ export function AppShell() {
             <NavLink to="/app" end className="app-nav-link">
               Overview
             </NavLink>
-            <span className="app-nav-link is-disabled" aria-disabled="true">
-              Rooms <span className="app-nav-soon">Soon</span>
-            </span>
+            <NavLink to="/app/rooms" className="app-nav-link">
+              Rooms &amp; labs
+            </NavLink>
+            <NavLink to="/app/bookings" className="app-nav-link">
+              My bookings
+            </NavLink>
             <span className="app-nav-link is-disabled" aria-disabled="true">
               Learning <span className="app-nav-soon">Soon</span>
             </span>
@@ -52,8 +55,7 @@ export function AppShell() {
             <span className="avatar" aria-hidden="true">
               {initials(user?.fullName)}
             </span>
-            <span className="app-user-name">{user?.fullName}</span>
-            <button
+            <span className="app-user-name">{user?.fullName}</span>            <button
               type="button"
               className="icon-button"
               onClick={handleLogout}

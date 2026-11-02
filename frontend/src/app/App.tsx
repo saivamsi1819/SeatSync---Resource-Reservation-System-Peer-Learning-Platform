@@ -7,6 +7,9 @@ import { LandingPage } from '../pages/LandingPage';
 import { LoginPage } from '../pages/LoginPage';
 import { RegisterPage } from '../pages/RegisterPage';
 import { DashboardPage } from '../pages/DashboardPage';
+import { ResourcesPage } from '../pages/ResourcesPage';
+import { ResourceDetailPage } from '../pages/ResourceDetailPage';
+import { BookingsPage } from '../pages/BookingsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 function ScrollToTop() {
@@ -31,6 +34,9 @@ export default function App() {
           <Route element={<RequireAuth />}>
             <Route path="/app" element={<AppShell />}>
               <Route index element={<DashboardPage />} />
+              <Route path="rooms" element={<ResourcesPage />} />
+              <Route path="rooms/:resourceId" element={<ResourceDetailPage />} />
+              <Route path="bookings" element={<BookingsPage />} />
             </Route>
           </Route>
           <Route path="*" element={<NotFoundPage />} />

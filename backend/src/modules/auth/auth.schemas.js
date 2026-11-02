@@ -10,7 +10,14 @@ const rollNumber = z
 
 const registerSchema = z
   .object({
-    fullName: z.string().trim().min(2, 'Name is too short.').max(120, 'Name is too long.'),
+    firstName: z.string().trim().min(1, 'First name is required.').max(60, 'First name is too long.'),
+    middleName: z
+      .string()
+      .trim()
+      .max(60, 'Middle name is too long.')
+      .optional()
+      .transform((value) => value || null),
+    lastName: z.string().trim().min(1, 'Last name is required.').max(60, 'Last name is too long.'),
     rollNumber,
     password: z
       .string()

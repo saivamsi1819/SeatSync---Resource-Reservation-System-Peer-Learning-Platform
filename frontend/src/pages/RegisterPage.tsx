@@ -12,7 +12,9 @@ export function RegisterPage() {
   const { status, register } = useAuth();
   const navigate = useNavigate();
 
-  const [fullName, setFullName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [middleName, setMiddleName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [rollNumber, setRollNumber] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -31,7 +33,8 @@ export function RegisterPage() {
 
   const validate = () => {
     const next: Record<string, string> = {};
-    if (fullName.trim().length < 2) next.fullName = 'Enter your full name.';
+    if (firstName.trim().length < 1) next.firstName = 'Enter your first name.';
+    if (lastName.trim().length < 1) next.lastName = 'Enter your last name.';
     if (!ROLL_PATTERN.test(normalizedRoll)) {
       next.rollNumber = 'Use your IIITDM roll number, for example 124cs0024.';
     }
@@ -48,7 +51,13 @@ export function RegisterPage() {
 
     setSubmitting(true);
     try {
-      await register(fullName.trim(), normalizedRoll, password);
+      await register(
+        firstName.trim(),
+        middleName.trim(),
+        lastName.trim(),
+        normalizedRoll,
+        password
+      );
       navigate('/app', { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
@@ -76,19 +85,53 @@ export function RegisterPage() {
       </p>
 
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
+        <div className="name-grid">
+          <div className="field">
+            <label htmlFor="firstName">First name</label>
+            <input
+              id="firstName"
+              className="input"
+              type="text"
+              autoComplete="given-name"
+              placeholder="Alex"
+              value={firstName}
+              onChange={(event) => setFirstName(event.target.value)}
+              aria-invalid={Boolean(fieldErrors.firstName)}
+            />
+            {fieldErrors.firstName && <p className="field-error">{fieldErrors.firstName}</p>}
+          </div>
+
+          <div className="field">
+            <label htmlFor="lastName">Last name</label>
+            <input
+              id="lastName"
+              className="input"
+              type="text"
+              autoComplete="family-name"
+              placeholder="Chen"
+              value={lastName}
+              onChange={(event) => setLastName(event.target.value)}
+              aria-invalid={Boolean(fieldErrors.lastName)}
+            />
+            {fieldErrors.lastName && <p className="field-error">{fieldErrors.lastName}</p>}
+          </div>
+        </div>
+
         <div className="field">
-          <label htmlFor="fullName">Full name</label>
+          <label htmlFor="middleName">
+            Middle name <span className="label-optional">optional</span>
+          </label>
           <input
-            id="fullName"
+            id="middleName"
             className="input"
             type="text"
-            autoComplete="name"
-            placeholder="As it appears on the college record"
-            value={fullName}
-            onChange={(event) => setFullName(event.target.value)}
-            aria-invalid={Boolean(fieldErrors.fullName)}
+            autoComplete="additional-name"
+            placeholder="If it appears on your college record"
+            value={middleName}
+            onChange={(event) => setMiddleName(event.target.value)}
+            aria-invalid={Boolean(fieldErrors.middleName)}
           />
-          {fieldErrors.fullName && <p className="field-error">{fieldErrors.fullName}</p>}
+          {fieldErrors.middleName && <p className="field-error">{fieldErrors.middleName}</p>}
         </div>
 
         <div className="field">

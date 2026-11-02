@@ -28,8 +28,8 @@ async function authenticate(req, res, next) {
     }
 
     const result = await db.query(
-      `SELECT user_id, full_name, email, role, roll_number, department, admission_year,
-              program_code, is_active
+      `SELECT user_id, full_name, first_name, middle_name, last_name, email, role,
+              roll_number, department, admission_year, program_code, is_active
          FROM users
         WHERE user_id = $1;`,
       [payload.sub]

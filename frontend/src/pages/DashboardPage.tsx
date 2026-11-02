@@ -1,4 +1,5 @@
-import { BookOpen, Building2, CalendarDays, ShieldCheck, Wrench } from 'lucide-react';
+import { BookOpen, Building2, CalendarDays, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const DEPARTMENTS: Record<string, string> = {
@@ -24,25 +25,27 @@ export function DashboardPage() {
     timeZone: 'Asia/Kolkata',
   }).format(new Date());
 
-  const firstName = user?.fullName.split(' ')[0] ?? 'there';
+  const firstName = user?.firstName || user?.fullName.split(' ')[0] || 'there';
 
   const actions = [
     {
       icon: Building2,
       title: 'Book a room',
       body: 'Choose a classroom, lab, or seminar hall for a weekend slot.',
-      phase: 'Phase 3',
+      phase: 'Live',
+      to: '/app/rooms',
+    },
+    {
+      icon: CalendarDays,
+      title: 'My bookings',
+      body: 'See upcoming slots, past sessions, and cancellation records.',
+      phase: 'Live',
+      to: '/app/bookings',
     },
     {
       icon: BookOpen,
       title: 'Find a session',
       body: 'Join a peer-learning workshop or offer one of your own.',
-      phase: 'Phase 4',
-    },
-    {
-      icon: Wrench,
-      title: 'Borrow equipment',
-      body: 'Reserve soldering stations, meters, and workshop tools.',
       phase: 'Phase 4',
     },
   ];
@@ -54,8 +57,8 @@ export function DashboardPage() {
           <p className="eyebrow">{today} · IST</p>
           <h1>Good to see you, {firstName}.</h1>
           <p className="page-lede">
-            What would you like to do today? Booking flows arrive in the next phase; your account
-            is already live.
+            What would you like to do today? Browse the campus catalogue, reserve a weekend slot,
+            and manage your bookings.
           </p>
         </div>
         <span className="chip chip-outline">
@@ -70,8 +73,8 @@ export function DashboardPage() {
         <div className="action-grid">
           {actions.map((action) => {
             const Icon = action.icon;
-            return (
-              <article className="action-card is-planned" key={action.title}>
+            const content = (
+              <>
                 <span className="feature-icon">
                   <Icon size={20} />
                 </span>
@@ -80,6 +83,16 @@ export function DashboardPage() {
                   <p>{action.body}</p>
                 </div>
                 <span className="action-phase">{action.phase}</span>
+              </>
+            );
+
+            return action.to ? (
+              <Link className="action-card action-card-link" key={action.title} to={action.to}>
+                {content}
+              </Link>
+            ) : (
+              <article className="action-card is-planned" key={action.title}>
+                {content}
               </article>
             );
           })}
@@ -144,10 +157,10 @@ export function DashboardPage() {
           )}
 
           <section className="panel panel-quiet">
-            <h2>Phase 2 preview</h2>
+            <h2>Phase 3 live</h2>
             <p className="panel-text">
-              This dashboard is intentionally honest: your account and session are real, while
-              bookings, learning, and equipment activate in Phases 3–4.
+              The catalogue, availability, booking transaction, and cancellation flow are now
+              connected to PostgreSQL. Peer learning and equipment arrive in Phase 4.
             </p>
           </section>
         </aside>

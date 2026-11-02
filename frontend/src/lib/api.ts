@@ -9,6 +9,9 @@
 export interface ApiUser {
   userId: number;
   fullName: string;
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
   email: string;
   role: 'student' | 'admin';
   rollNumber: string | null;
@@ -141,7 +144,6 @@ export const authApi = {
     const res = await apiRequest<{ user: ApiUser }>('/api/auth/me', { authRetry: false });
     return res.user;
   },
-
   async login(identifier: string, password: string): Promise<ApiUser> {
     const res = await apiRequest<{ user: ApiUser }>('/api/auth/login', {
       method: 'POST',
@@ -151,16 +153,158 @@ export const authApi = {
     return res.user;
   },
 
-  async register(fullName: string, rollNumber: string, password: string): Promise<ApiUser> {
+  async register(
+    firstName: string,
+    middleName: string,
+    lastName: string,
+    rollNumber: string,
+    password: string
+  ): Promise<ApiUser> {
     const res = await apiRequest<{ user: ApiUser }>('/api/auth/register', {
       method: 'POST',
       authRetry: false,
-      body: JSON.stringify({ fullName, rollNumber, password }),
+      body: JSON.stringify({ firstName, middleName, lastName, rollNumber, password }),
     });
     return res.user;
   },
 
   async logout(): Promise<void> {
     await apiRequest('/api/auth/logout', { method: 'POST', authRetry: false });
+  },
+};
+
+export type ResourceKind = 'classroom' | 'lab' | 'seminar_hall' | 'workshop';
+
+export interface CampusResource {
+  resourceId: number;
+  code: string;
+  name: string;
+  blockCode: string | null;
+  blockName: string | null;
+  floor: number | null;
+  kind: ResourceKind;
+  capacity: number;
+  minOccupancy: number;
+  description: string;
+  isActive: boolean;
+  dataVerified: boolean;
+  amenities: string[];
+  hasImage: boolean;
+  imageUrl: string | null;
+}
+
+export interface ResourceSchedule {
+  resourceId: number;
+  date: string;
+  reservations: Array<{ startTime: string; endTime: string; status: string }>;
+  maintenance: Array<{ startTime: string; endTime: string; reason: string }>;
+}
+
+export interface Booking {
+  reservationId: number;
+  title: string;
+  description: string;
+  purpose: string;
+  expectedAttendees: number;
+  startTime: string;
+  endTime: string;
+  status: 'pending' | 'confirmed' | 'cancelled' | 'completed';
+  hasEntryFee: boolean;
+  entryFeeAmount: number | null;
+  entryFeeDetails: string | null;
+  participationMode: 'individual' | 'team';
+  maxTeamSize: number;
+  feeBasis: 'per_person' | 'per_team';
+  cancellationReason: string | null;
+  createdAt: string;
+  resource: {
+    resourceId: number;
+    code: string;
+    name: string;
+    kind: ResourceKind;
+    capacity: number;
+    blockCode: string | null;
+    blockName: string | null;
+  };
+  owner?: { userId: number; fullName: string; rollNumber: string | null };
+}
+
+function queryString(params: Record<string, string | number | undefined | null>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') search.set(key, String(value));
+  }
+  const value = search.toString();
+  return value ? `?${value}` : '';
+}
+
+export const resourceApi = {
+  async list(params: {
+    kind?: string;
+    block?: string;
+    minCapacity?: number;
+    search?: string;
+  } = {}): Promise<CampusResource[]> {
+    const res = await apiRequest<{ data: CampusResource[] }>(
+      `/api/resources${queryString(params)}`
+    );
+    return res.data;
+  },
+
+  async get(resourceId: number | string): Promise<CampusResource> {
+    const res = await apiRequest<{ data: CampusResource }>(`/api/resources/${resourceId}`);
+    return res.data;
+  },
+
+  async schedule(resourceId: number | string, date: string): Promise<ResourceSchedule> {
+    const res = await apiRequest<{ data: ResourceSchedule }>(
+      `/api/resources/${resourceId}/schedule?date=${encodeURIComponent(date)}`
+    );
+    return res.data;
+  },
+
+  async availability(resourceId: number | string, date: string): Promise<ResourceSchedule> {
+    const res = await apiRequest<{ data: ResourceSchedule }>(
+      `/api/bookings/availability${queryString({ resourceId, date })}`
+    );
+    return res.data;
+  },
+};
+
+export interface CreateBookingInput {
+  resourceId: number;
+  title: string;
+  description: string;
+  purpose: string;
+  expectedAttendees: number;
+  startTime: string;
+  endTime: string;
+  hasEntryFee: boolean;
+  entryFeeAmount?: number | null;
+  entryFeeDetails?: string | null;
+  participationMode: 'individual' | 'team';
+  maxTeamSize: number;
+  feeBasis: 'per_person' | 'per_team';
+}
+
+export const bookingApi = {
+  async create(input: CreateBookingInput): Promise<Booking> {
+    const res = await apiRequest<{ data: Booking }>('/api/bookings', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    return res.data;
+  },
+
+  async mine(): Promise<Booking[]> {
+    const res = await apiRequest<{ data: Booking[] }>('/api/bookings/my');
+    return res.data;
+  },
+
+  async cancel(reservationId: number | string, reason: string): Promise<void> {
+    await apiRequest(`/api/bookings/${reservationId}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ reason }),
+    });
   },
 };

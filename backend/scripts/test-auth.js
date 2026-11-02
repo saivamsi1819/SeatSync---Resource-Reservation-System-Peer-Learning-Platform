@@ -116,7 +116,13 @@ async function cleanupUsers() {
 
     const noCsrf = await request('POST', '/api/auth/register', {
       csrf: false,
-      body: { fullName: 'Auth Test', rollNumber: TEST_ROLL, password: TEST_PASSWORD },
+      body: {
+        firstName: 'Auth',
+        middleName: '',
+        lastName: 'Test',
+        rollNumber: TEST_ROLL,
+        password: TEST_PASSWORD,
+      },
     });
     check('registration without CSRF is rejected', () => {
       assert.equal(noCsrf.status, 403);
@@ -124,7 +130,13 @@ async function cleanupUsers() {
     });
 
     const badRoll = await request('POST', '/api/auth/register', {
-      body: { fullName: 'Auth Test', rollNumber: '124xx0001', password: TEST_PASSWORD },
+      body: {
+        firstName: 'Auth',
+        middleName: '',
+        lastName: 'Test',
+        rollNumber: '124xx0001',
+        password: TEST_PASSWORD,
+      },
     });
     check('invalid roll number is rejected', () => {
       assert.equal(badRoll.status, 400);
@@ -132,11 +144,19 @@ async function cleanupUsers() {
     });
 
     const registered = await request('POST', '/api/auth/register', {
-      body: { fullName: 'Auth Test', rollNumber: TEST_ROLL, password: TEST_PASSWORD },
+      body: {
+        firstName: 'Auth',
+        middleName: '',
+        lastName: 'Test',
+        rollNumber: TEST_ROLL,
+        password: TEST_PASSWORD,
+      },
     });
     check('student registration succeeds', () => {
       assert.equal(registered.status, 201);
       assert.equal(registered.body.user.email, TEST_EMAIL);
+      assert.equal(registered.body.user.firstName, 'Auth');
+      assert.equal(registered.body.user.lastName, 'Test');
       assert.equal(registered.body.user.role, 'student');
       assert.equal(registered.body.user.rollNumber, TEST_ROLL);
       assert.equal(registered.body.user.department, 'cs');
@@ -145,7 +165,13 @@ async function cleanupUsers() {
     });
 
     const duplicate = await request('POST', '/api/auth/register', {
-      body: { fullName: 'Auth Test', rollNumber: TEST_ROLL, password: TEST_PASSWORD },
+      body: {
+        firstName: 'Auth',
+        middleName: '',
+        lastName: 'Test',
+        rollNumber: TEST_ROLL,
+        password: TEST_PASSWORD,
+      },
     });
     check('duplicate registration is rejected', () => {
       assert.equal(duplicate.status, 409);

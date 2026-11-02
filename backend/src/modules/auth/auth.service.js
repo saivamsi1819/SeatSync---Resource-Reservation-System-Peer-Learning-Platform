@@ -11,8 +11,8 @@ const {
 const { logAudit } = require('../../services/auditService');
 
 const PUBLIC_USER_COLUMNS = `
-  user_id, full_name, email, role, roll_number, department, admission_year,
-  program_code, is_active, created_at
+  user_id, full_name, first_name, middle_name, last_name, email, role, roll_number,
+  department, admission_year, program_code, is_active, created_at
 `;
 
 // A real bcrypt hash used to equalize timing when the account does not exist.
@@ -22,6 +22,9 @@ function toPublicUser(row) {
   return {
     userId: Number(row.user_id),
     fullName: row.full_name,
+    firstName: row.first_name,
+    middleName: row.middle_name,
+    lastName: row.last_name,
     email: row.email,
     role: row.role,
     rollNumber: row.roll_number,
@@ -60,8 +63,9 @@ async function createSession(client, userId, req) {
   return token;
 }
 
-async function register({ fullName, rollNumber, password }, req) {
+async function register({ firstName, middleName, lastName, rollNumber, password }, req) {
   const email = `${rollNumber}@iiitk.ac.in`;
+  const fullName = [firstName, middleName, lastName].filter(Boolean).join(' ');
   const passwordHash = await bcrypt.hash(password, config.BCRYPT_ROUNDS);
 
   try {
@@ -75,10 +79,11 @@ async function register({ fullName, rollNumber, password }, req) {
       }
 
       const inserted = await client.query(
-        `INSERT INTO users (full_name, email, password_hash, role, roll_number)
-         VALUES ($1, $2, $3, 'student', $4)
+        `INSERT INTO users
+           (full_name, first_name, middle_name, last_name, email, password_hash, role, roll_number)
+         VALUES ($1, $2, $3, $4, $5, $6, 'student', $7)
          RETURNING ${PUBLIC_USER_COLUMNS};`,
-        [fullName, email, passwordHash, rollNumber]
+        [fullName, firstName, middleName || null, lastName, email, passwordHash, rollNumber]
       );
       const user = inserted.rows[0];
 
@@ -203,8 +208,9 @@ async function refresh(rawRefreshToken, req) {
   const result = await db.withTransaction(async (client) => {
     const locked = await client.query(
       `SELECT s.session_id, s.revoked_at, s.expires_at,
-              u.user_id, u.full_name, u.email, u.role, u.roll_number, u.department,
-              u.admission_year, u.program_code, u.is_active, u.created_at
+              u.user_id, u.full_name, u.first_name, u.middle_name, u.last_name, u.email,
+              u.role, u.roll_number, u.department, u.admission_year, u.program_code,
+              u.is_active, u.created_at
          FROM user_sessions s
          JOIN users u ON u.user_id = s.user_id
         WHERE s.session_id = $1

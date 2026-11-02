@@ -9,6 +9,9 @@ const { requestLogger } = require('./middleware/logger');
 const { attachCsrfToken, requireCsrf } = require('./middleware/csrf');
 const { errorHandler, notFound } = require('./middleware/errorHandler');
 const authRoutes = require('./modules/auth/auth.routes');
+const resourceRoutes = require('./modules/resources/resource.routes');
+const bookingRoutes = require('./modules/bookings/booking.routes');
+const adminRoutes = require('./modules/admin/admin.routes');
 
 function createApp() {
   const app = express();
@@ -55,6 +58,9 @@ function createApp() {
   });
 
   app.use('/api/auth', authRoutes);
+  app.use('/api/resources', resourceRoutes);
+  app.use('/api/bookings', bookingRoutes);
+  app.use('/api/admin', adminRoutes);
 
   app.use(notFound);
   app.use(errorHandler);

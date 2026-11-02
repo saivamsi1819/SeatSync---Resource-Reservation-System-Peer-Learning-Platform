@@ -114,14 +114,28 @@ Delivered:
   auth API, and captures are in `docs/assets/ui/`. Vite's own build is blocked inside this agent
   sandbox by its esbuild child-process restriction; run `npm run build` on the host.
 
-Next: visual review, then Phase 3 replaces the v1 data layer with the real catalogue and
-booking flow.
+Next: Phase 4 adds peer learning, sessions, the waitlist, and equipment loans.
 
-### Phase 3 — Resources and bookings
+### Phase 3 — Campus catalogue and bookings (complete)
 
-- Catalogue with filters, image endpoint, availability calendar.
-- Guided booking flow, my bookings, cancellation.
-- Admin resource CRUD, verification flag, maintenance.
+Delivered:
+
+- Migration `013` adds first, middle, and last names; registration collects them separately and
+  the dashboard greets the student by first name.
+- Development database cut over from `seatsync_v2` to **`seatsync_db`**; old v1 schema was
+  replaced and the single admin recreated.
+- Resource API: catalogue with kind/block/capacity/search filters, detail, daily schedule,
+  primary image endpoint, and admin create/update/image-upload endpoints.
+- Booking API: availability, create with server-side weekend/duration/capacity/seminar checks,
+  ownership-scoped list, cancellation with a required reason, and admin listing/cancel.
+- Audit entries and notifications for booking create/cancel.
+- UI: catalogue, resource detail with booking form and availability, My Bookings with
+  cancellation modal, live dashboard actions, and updated navigation.
+- **19/19** Phase 3 integration assertions (booking, conflicts, weekday rejection, 4-hour cap,
+  seminar minimum, changeover, ownership, admin resource creation).
+- Captures: `docs/assets/ui/rooms.png`, `room-detail.png`, `bookings.png`.
+
+Admin resource **UI** remains Phase 5; the admin APIs are live and tested.
 
 ### Phase 4 — Learning, equipment, waitlist
 

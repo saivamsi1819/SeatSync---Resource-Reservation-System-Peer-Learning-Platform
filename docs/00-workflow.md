@@ -147,10 +147,27 @@ Delivered:
 
 Start PostgreSQL and run the backend integration suites before demoing; the implementation environment had no database listening on port 5432 during final validation.
 
-### Phase 5 — Admin portal and DBMS lab
+### Phase 5 — Admin portal and DBMS lab (complete)
 
-- Admin overview, users, bookings, maintenance, equipment.
-- Read-only database inspection page.
+Delivered:
+
+- Admin operational portal under `/admin/*`:
+  - `AdminOverviewPage.tsx`: Live KPI metrics, top utilized resources table (`v_resource_utilization`), and recent state changes.
+  - `AdminResourcesPage.tsx`: Facility management table, creation wizard, capacity/description edit modal, and BYTEA photo upload modal.
+  - `AdminBookingsPage.tsx`: Campus reservations list with status filter, administrative cancellation requiring an audit-logged reason.
+  - `AdminMaintenancePage.tsx`: Maintenance window scheduler with conflict warnings, table view, and deletion actions.
+  - `AdminEquipmentPage.tsx`: Stock management with inventory adjustment modal and active loan tracker.
+  - `AdminUsersPage.tsx`: User accounts roster with roll numbers and departments, session revocation via account suspension toggle, and admin immutability guard.
+- Admin-only DBMS Lab diagnostics workbench under `/admin/lab`:
+  - Tables & Storage catalog (`pg_total_relation_size`, live tuple counts, relation sizes).
+  - Index catalog (B-tree, GiST exclusion, GIN tsvector full-text search).
+  - Constraints catalog (CHECK, FOREIGN KEY, EXCLUSION constraints).
+  - EXPLAIN ANALYZE workbench with pre-configured query presets, execution timing in ms, and read-only SELECT guard.
+  - Concurrency & ACID status: live inspection of GiST exclusion constraints and database triggers.
+  - Audit Explorer: filterable state change history with formatted JSONB state details.
+- Strict role isolation: `requireRole('admin')` backend middleware and `<RequireAdmin>` client-side route guard.
+- Backend integration test suite `backend/tests/test-phase5.js` with **30/30 assertions passing**.
+- Production frontend build `npm run build` exits with code 0 and **0 TypeScript errors**.
 
 ### Phase 6 — DBMS documentation
 

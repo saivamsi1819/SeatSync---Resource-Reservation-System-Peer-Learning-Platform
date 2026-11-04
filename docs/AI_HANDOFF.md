@@ -1,21 +1,22 @@
 # AI / developer handoff
 
-> Last updated: **Phases 3 and 4 implemented (database-backed verification still required locally)**.
+> Last updated: **Phase 5 implemented and verified (30/30 test assertions passing, tsc/vite build clean)**.
 > Read this before changing anything. Then read `docs/00-workflow.md` and
 > `docs/02-product-spec.md`.
 
 ## 1. Where things stand
 
-- **Phases 0 through 4 are implemented.**
+- **Phases 0 through 5 are implemented.**
 - Database: migrations through **`015_library_learning_registration.sql`** are applied to `seatsync_db`.
-- API: authentication, resources, bookings, public events, library learning, and equipment routes are implemented.
-- Frontend: landing, authentication, rooms, bookings, events, library learning, and equipment use the paper/forest system.
+- API: authentication, resources, bookings, public events, library learning, equipment, admin operations, and DBMS lab diagnostics routes are implemented.
+- Frontend: landing, authentication, rooms, bookings, events, library learning, equipment, and complete admin portal (`/admin/*`) and DBMS Lab (`/admin/lab`) use the paper/forest system.
   The v1 screens were removed from the working tree (git history has them).
 - Peer learning is a timed IST library event with four first-come-first-served registrations; it has no teacher-approval workflow. Teaching for more than four students is a public event attached to a booked room/lab.
+- Admin portal and DBMS Lab are strictly restricted to role `'admin'`.
 
 ## 2. The next action
 
-Start **Phase 5**: admin dashboard, user/report pages, maintenance management UI, and the admin-only DBMS inspection lab. Preserve the student UI design.
+Start **Phase 6**: DBMS documentation, ER diagrams, EXPLAIN query plans, and evaluation/viva preparation materials.
 
 ## 3. Invariants — do not break
 

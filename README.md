@@ -19,11 +19,11 @@ teaching uses a booked classroom or lab.
 | 2 | Design system, landing, login, register, app shell | Complete |
 | 3 | Campus catalogue, booking flow, images, admin resources | Complete |
 | 4 | Peer learning, sessions, waitlist, equipment loans | Complete |
-| 5 | Admin portal and admin-only DBMS lab | Planned |
+| 5 | Admin portal and admin-only DBMS lab | Complete |
 | 6 | DBMS documentation, demo script, viva questions | Planned |
 | 7 | Rate limiting, CI, deployment hardening | Planned |
 
-The room, learning, and equipment screens are live. The administrator portal arrives in Phase 5.
+The room, learning, equipment, and administrative portal & DBMS lab screens are live.
 
 ---
 
@@ -43,6 +43,8 @@ The room, learning, and equipment screens are live. The administrator portal arr
   fee logs retained for at least seven days.
 - **Resource images** — stored as `BYTEA` in PostgreSQL (BLOB demonstration); the image endpoint
   arrives in Phase 3.
+- **Administrative portal** — role-gated under `/admin/*` (`requireRole('admin')` and `<RequireAdmin>`); campus overview with utilization leaderboards (`v_resource_utilization`), facility create/edit/BYTEA photo upload, booking management with mandatory cancellation reason, maintenance scheduling with overlap detection, equipment inventory, and user account suspension.
+- **Admin DBMS Lab** — read-only diagnostics workbench (`/admin/lab`) displaying PostgreSQL storage footprints and live tuple counts, btree/gist/gin index catalog, integrity constraints catalog (CHECK, FK, GiST exclusion), EXPLAIN ANALYZE workbench with preset queries and mutation rejection, concurrency ACID status, and audit history explorer.
 - **A new UI** — warm paper/forest editorial design, responsive landing, login, registration,
   protected dashboard, 404, loading and error states.
 

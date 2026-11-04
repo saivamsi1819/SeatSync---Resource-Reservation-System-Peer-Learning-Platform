@@ -62,7 +62,7 @@ async function adminCancel(req, res) {
     reason: req.body.reason,
     isAdmin: true,
   });
-  res.json({ success: true, message: 'Booking cancelled by administrator.' });
+  res.json({ success: true, data: { status: 'cancelled' }, message: 'Booking cancelled by administrator.' });
 }
 
 module.exports = { availability, create, mine, cancel, all, adminCancel };

@@ -89,6 +89,14 @@ async function uploadImage(req, res) {
   res.status(201).json({ success: true, message: 'Image uploaded.', data });
 }
 
+async function deleteResource(req, res) {
+  const result = await resourceService.deleteResource(
+    parseId(req.params.resourceId),
+    req.user.user_id
+  );
+  res.json({ success: true, message: 'Resource removed successfully.', data: result });
+}
+
 async function listMaintenance(req, res) {
   const data = await resourceService.listMaintenance();
   res.json({ success: true, count: data.length, data });
@@ -99,8 +107,8 @@ async function createMaintenance(req, res) {
   res.status(201).json({
     success: true,
     message:
-      data.conflicts > 0
-        ? `Maintenance scheduled. Warning: ${data.conflicts} existing booking(s) overlap.`
+      data.cancelledBookings > 0
+        ? `Maintenance scheduled. ${data.cancelledBookings} overlapping booking(s) were automatically cancelled.`
         : 'Maintenance scheduled.',
     data,
   });
@@ -114,6 +122,7 @@ module.exports = {
   listAdminResources,
   createResource,
   updateResource,
+  deleteResource,
   uploadImage,
   listMaintenance,
   createMaintenance,

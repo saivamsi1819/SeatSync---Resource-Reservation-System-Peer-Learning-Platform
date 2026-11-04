@@ -368,16 +368,58 @@ async function createMaintenance({ resourceId, startTime, endTime, reason }, act
     if (resource.rowCount === 0) {
       throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Resource not found.');
     }
+    const resourceName = resource.rows[0].name;
 
+    // Find any pending or confirmed reservations overlapping this maintenance window
     const conflicts = await client.query(
-      `SELECT reservation_id, start_time, end_time
+      `SELECT reservation_id, user_id, start_time, end_time
          FROM reservations
         WHERE resource_id = $1
           AND status IN ('pending', 'confirmed')
           AND start_time < $3 AND end_time > $2
-        ORDER BY start_time ASC;`,
+        ORDER BY start_time ASC
+        FOR UPDATE;`,
       [resourceId, start, end]
     );
+
+    // Automatically cancel all overlapping reservations
+    for (const conf of conflicts.rows) {
+      const cancelReason = `Cancelled due to scheduled maintenance: ${reason.trim()}`;
+      await client.query(
+        `UPDATE reservations
+            SET status = 'cancelled',
+                cancellation_reason = $2,
+                cancelled_by = $3
+          WHERE reservation_id = $1;`,
+        [conf.reservation_id, cancelReason, actorId]
+      );
+
+      await logAudit(client, {
+        actorId,
+        entityType: 'reservation',
+        entityId: Number(conf.reservation_id),
+        action: 'CANCELLED',
+        details: {
+          reason: cancelReason,
+          maintenanceWindow: { start: start.toISOString(), end: end.toISOString() },
+          byAdmin: true,
+          resourceName,
+        },
+      });
+
+      if (conf.user_id) {
+        await client.query(
+          `INSERT INTO notifications (user_id, type, title, body)
+           VALUES ($1, $2, $3, $4);`,
+          [
+            conf.user_id,
+            'booking_cancelled',
+            'Booking cancelled due to maintenance',
+            `${resourceName} has scheduled maintenance from ${start.toISOString()} to ${end.toISOString()}. Reason: ${reason.trim()}`,
+          ]
+        );
+      }
+    }
 
     const inserted = await client.query(
       `INSERT INTO resource_maintenance (resource_id, start_time, end_time, reason, created_by)
@@ -394,6 +436,7 @@ async function createMaintenance({ resourceId, startTime, endTime, reason }, act
       details: {
         resourceId: Number(resourceId),
         conflicts: conflicts.rowCount,
+        cancelledBookings: conflicts.rowCount,
         startTime: start.toISOString(),
         endTime: end.toISOString(),
       },
@@ -402,7 +445,94 @@ async function createMaintenance({ resourceId, startTime, endTime, reason }, act
     return {
       maintenanceId: Number(inserted.rows[0].maintenance_id),
       conflicts: conflicts.rows.length,
+      cancelledBookings: conflicts.rows.length,
     };
+  });
+}
+
+async function deleteResource(resourceId, actorId) {
+  return db.withTransaction(async (client) => {
+    const res = await client.query(
+      'SELECT resource_id, code, name FROM resources WHERE resource_id = $1 FOR UPDATE;',
+      [resourceId]
+    );
+    if (res.rowCount === 0) {
+      throw new AppError(404, 'RESOURCE_NOT_FOUND', 'Resource not found.');
+    }
+    const resource = res.rows[0];
+
+    // Cancel any active or upcoming reservations for this resource
+    const activeBookings = await client.query(
+      `SELECT reservation_id, user_id FROM reservations
+        WHERE resource_id = $1
+          AND status IN ('pending', 'confirmed')
+          AND end_time > NOW()
+        FOR UPDATE;`,
+      [resourceId]
+    );
+
+    for (const b of activeBookings.rows) {
+      await client.query(
+        `UPDATE reservations
+            SET status = 'cancelled',
+                cancellation_reason = 'Facility removed by administrator',
+                cancelled_by = $2
+          WHERE reservation_id = $1;`,
+        [b.reservation_id, actorId]
+      );
+
+      if (b.user_id) {
+        await client.query(
+          `INSERT INTO notifications (user_id, type, title, body)
+           VALUES ($1, $2, $3, $4);`,
+          [
+            b.user_id,
+            'booking_cancelled',
+            'Booking cancelled: Facility removed',
+            `${resource.name} (${resource.code}) has been removed or decommissioned by the campus administrator.`,
+          ]
+        );
+      }
+    }
+
+    // Clean up dependent child tables without foreign key cascades
+    await client.query('DELETE FROM resource_maintenance WHERE resource_id = $1;', [resourceId]);
+    await client.query('DELETE FROM resource_images WHERE resource_id = $1;', [resourceId]);
+    await client.query('DELETE FROM resource_amenities WHERE resource_id = $1;', [resourceId]);
+
+    // Check if there are past reservation records
+    const reservationsCount = await client.query(
+      'SELECT count(*)::int AS count FROM reservations WHERE resource_id = $1;',
+      [resourceId]
+    );
+
+    if (reservationsCount.rows[0].count === 0) {
+      // Safe to delete directly
+      await client.query('DELETE FROM resources WHERE resource_id = $1;', [resourceId]);
+    } else {
+      // Attempt hard deletion of unreferenced reservations
+      try {
+        await client.query('DELETE FROM reservations WHERE resource_id = $1;', [resourceId]);
+        await client.query('DELETE FROM resources WHERE resource_id = $1;', [resourceId]);
+      } catch (err) {
+        // If reservations are referenced by historic events/fees that have delete triggers,
+        // safely decommission the resource so past financial audit history remains intact.
+        await client.query(
+          'UPDATE resources SET is_active = FALSE WHERE resource_id = $1;',
+          [resourceId]
+        );
+      }
+    }
+
+    await logAudit(client, {
+      actorId,
+      entityType: 'resource',
+      entityId: Number(resourceId),
+      action: 'DELETED',
+      details: { code: resource.code, name: resource.name },
+    });
+
+    return { resourceId: Number(resourceId), code: resource.code };
   });
 }
 
@@ -414,6 +544,7 @@ module.exports = {
   saveImage,
   createResource,
   updateResource,
+  deleteResource,
   listMaintenance,
   createMaintenance,
 };

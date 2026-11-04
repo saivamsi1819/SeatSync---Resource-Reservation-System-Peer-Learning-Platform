@@ -2,7 +2,10 @@ import { useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from '../context/AuthContext';
 import { RequireAuth } from '../components/RequireAuth';
+import { RequireAdmin } from '../components/RequireAdmin';
 import { AppShell } from '../components/AppShell';
+import { AdminShell } from '../components/AdminShell';
+
 import { LandingPage } from '../pages/LandingPage';
 import { LoginPage } from '../pages/LoginPage';
 import { RegisterPage } from '../pages/RegisterPage';
@@ -14,6 +17,15 @@ import { LearningPage } from '../pages/LearningPage';
 import { EquipmentPage } from '../pages/EquipmentPage';
 import { EventsPage } from '../pages/EventsPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
+
+// Admin Portal Pages (Phase 5)
+import { AdminOverviewPage } from '../pages/admin/AdminOverviewPage';
+import { AdminResourcesPage } from '../pages/admin/AdminResourcesPage';
+import { AdminBookingsPage } from '../pages/admin/AdminBookingsPage';
+import { AdminMaintenancePage } from '../pages/admin/AdminMaintenancePage';
+import { AdminEquipmentPage } from '../pages/admin/AdminEquipmentPage';
+import { AdminUsersPage } from '../pages/admin/AdminUsersPage';
+import { AdminLabPage } from '../pages/admin/AdminLabPage';
 
 function ScrollToTop() {
   const location = useLocation();
@@ -34,6 +46,8 @@ export default function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+
+          {/* Student App Shell */}
           <Route element={<RequireAuth />}>
             <Route path="/app" element={<AppShell />}>
               <Route index element={<DashboardPage />} />
@@ -45,6 +59,20 @@ export default function App() {
               <Route path="events" element={<EventsPage />} />
             </Route>
           </Route>
+
+          {/* Administrator Portal Shell (Phase 5) */}
+          <Route element={<RequireAdmin />}>
+            <Route path="/admin" element={<AdminShell />}>
+              <Route index element={<AdminOverviewPage />} />
+              <Route path="resources" element={<AdminResourcesPage />} />
+              <Route path="bookings" element={<AdminBookingsPage />} />
+              <Route path="maintenance" element={<AdminMaintenancePage />} />
+              <Route path="equipment" element={<AdminEquipmentPage />} />
+              <Route path="users" element={<AdminUsersPage />} />
+              <Route path="lab" element={<AdminLabPage />} />
+            </Route>
+          </Route>
+
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </AuthProvider>

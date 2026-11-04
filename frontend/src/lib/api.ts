@@ -310,49 +310,543 @@ export const bookingApi = {
   },
 };
 
-export interface CampusEvent { eventId:number; title:string; description:string; purpose:string; expectedAttendees:number; startTime:string; endTime:string; status:string; hasEntryFee:boolean; entryFeeAmount:number|null; registeredCount:number; organizer:{userId:number;name:string}; venue:{name:string;code:string;kind:string} }
+export interface CampusEvent {
+  eventId: number;
+  title: string;
+  description: string;
+  purpose: string;
+  expectedAttendees: number;
+  startTime: string;
+  endTime: string;
+  status: string;
+  hasEntryFee: boolean;
+  entryFeeAmount: number | null;
+  entryFeeDetails: string | null;
+  participationMode: 'individual' | 'team';
+  maxTeamSize: number;
+  feeBasis: string;
+  registeredCount: number;
+  organizer: { userId: number; name: string; rollNumber?: string | null };
+  venue: { name: string; code: string; kind: string };
+}
+
+export interface EventRegistration {
+  registrationId: number;
+  eventId: number;
+  status: string;
+  participationMode: string;
+  teamName: string | null;
+  teamSize: number;
+  amountPaise: number;
+  amountInr: number;
+  createdAt: string;
+  eventTitle: string;
+  startTime: string;
+  endTime: string;
+  venueName: string;
+  venueCode: string;
+}
+
+export interface TeamMemberInput {
+  rollNumber: string;
+  memberName: string;
+}
+
 export const eventApi = {
-  async list():Promise<CampusEvent[]> { return (await apiRequest<{data:CampusEvent[]}>('/api/events')).data; },
-  async mine():Promise<CampusEvent[]> { return (await apiRequest<{data:CampusEvent[]}>('/api/events/mine')).data; },
-  async register(eventId:number):Promise<{registrationId:number;paymentRequired:boolean}> { return (await apiRequest<{data:{registrationId:number;paymentRequired:boolean}}>(`/api/events/${eventId}/register`,{method:'POST',body:JSON.stringify({})})).data; },
-  async registrations():Promise<Array<{registrationId:number;eventId:number;status:string}>> { return (await apiRequest<{data:Array<{registrationId:number;eventId:number;status:string}>}>('/api/events/registrations/mine')).data; },
-  async unregister(registrationId:number):Promise<void> { await apiRequest(`/api/events/registrations/${registrationId}/unregister`,{method:'POST'}); },
+  async list(): Promise<CampusEvent[]> {
+    return (await apiRequest<{ data: CampusEvent[] }>('/api/events')).data;
+  },
+  async mine(): Promise<CampusEvent[]> {
+    return (await apiRequest<{ data: CampusEvent[] }>('/api/events/mine')).data;
+  },
+  async register(
+    eventId: number,
+    input?: {
+      participationMode?: 'individual' | 'team';
+      teamName?: string;
+      teamSize?: number;
+      members?: TeamMemberInput[];
+    }
+  ): Promise<{
+    registrationId: number;
+    paymentRequired: boolean;
+    amountPaise: number;
+    amountInr: number;
+    status: string;
+    teamName: string | null;
+    teamSize: number;
+  }> {
+    return (
+      await apiRequest<{
+        data: {
+          registrationId: number;
+          paymentRequired: boolean;
+          amountPaise: number;
+          amountInr: number;
+          status: string;
+          teamName: string | null;
+          teamSize: number;
+        };
+      }>(`/api/events/${eventId}/register`, {
+        method: 'POST',
+        body: JSON.stringify(input || {}),
+      })
+    ).data;
+  },
+  async pay(
+    registrationId: number,
+    input?: { simulateFailure?: boolean }
+  ): Promise<{
+    transactionId: number;
+    status: string;
+    registrationStatus: string;
+    amountPaise?: number;
+    amountInr?: number;
+    message: string;
+  }> {
+    return (
+      await apiRequest<{
+        data: {
+          transactionId: number;
+          status: string;
+          registrationStatus: string;
+          amountPaise?: number;
+          amountInr?: number;
+          message: string;
+        };
+      }>(`/api/events/registrations/${registrationId}/pay`, {
+        method: 'POST',
+        body: JSON.stringify(input || {}),
+      })
+    ).data;
+  },
+  async registrations(): Promise<EventRegistration[]> {
+    return (await apiRequest<{ data: EventRegistration[] }>('/api/events/registrations/mine')).data;
+  },
+  async unregister(registrationId: number): Promise<void> {
+    await apiRequest(`/api/events/registrations/${registrationId}/unregister`, { method: 'POST' });
+  },
 };
 
-export interface Skill { skillId: number; name: string; category: string }
-export interface LearningListing {
-  listingId: number; teacherId: number; skillId: number; title: string; description: string;
-  format: 'individual' | 'group'; difficulty: 'beginner' | 'intermediate' | 'advanced';
-  maxParticipants: number; startTime:string|null; endTime:string|null; registeredCount:number; status: string; createdAt: string; skill: { name: string; category: string };
-  teacher: { name: string; rollNumber: string | null }; pendingRequests: number; scheduledSessions: number;
+export interface Skill {
+  skillId: number;
+  name: string;
+  category: string;
 }
-export interface LearningRequest { requestId:number; listingId:number; learnerId:number; message:string|null; status:string; createdAt:string; title:string; maxParticipants:number; learner:{name:string;rollNumber:string|null}; enrolled:boolean }
-export interface LearningSession { sessionId:number; listingId:number; title:string; format:string; maxParticipants:number; teacherId:number; teacherName:string; startTime:string; endTime:string; status:string; roomName:string|null; roomCode:string|null; enrolledLearners:number }
-export interface Equipment { equipmentId:number; name:string; category:string; description:string; totalQuantity:number; availableQuantity:number; isActive:boolean }
-export interface EquipmentLoan { loanId:number; equipmentId:number; equipment:{name:string;category:string}; quantity:number; purpose:string; status:'active'|'returned'|'overdue'; borrowedAt:string; dueAt:string; returnedAt:string|null }
+
+export interface LearningListing {
+  listingId: number;
+  teacherId: number;
+  skillId: number;
+  title: string;
+  description: string;
+  format: 'individual' | 'group';
+  difficulty: 'beginner' | 'intermediate' | 'advanced';
+  maxParticipants: number;
+  startTime: string | null;
+  endTime: string | null;
+  venue?: string;
+  registeredCount: number;
+  status: string;
+  createdAt: string;
+  skill: { name: string; category: string };
+  teacher: { name: string; rollNumber: string | null };
+  pendingRequests: number;
+  scheduledSessions: number;
+}
+
+export interface LearningRequest {
+  requestId: number;
+  listingId: number;
+  learnerId: number;
+  message: string | null;
+  status: string;
+  createdAt: string;
+  title: string;
+  maxParticipants: number;
+  learner: { name: string; rollNumber: string | null };
+  enrolled: boolean;
+}
+
+export interface LearningSession {
+  sessionId: number;
+  listingId: number;
+  title: string;
+  format: string;
+  maxParticipants: number;
+  teacherId: number;
+  teacherName: string;
+  startTime: string;
+  endTime: string;
+  status: string;
+  roomName: string | null;
+  roomCode: string | null;
+  enrolledLearners: number;
+}
+
+export interface Equipment {
+  equipmentId: number;
+  name: string;
+  category: string;
+  description: string;
+  totalQuantity: number;
+  availableQuantity: number;
+  isActive: boolean;
+  createdAt?: string;
+}
+
+export interface EquipmentLoan {
+  loanId: number;
+  equipmentId: number;
+  equipment: { name: string; category: string };
+  quantity: number;
+  purpose: string;
+  status: 'active' | 'returned' | 'overdue';
+  borrowedAt: string;
+  dueAt: string;
+  returnedAt: string | null;
+}
 
 export const learningApi = {
-  async skills(): Promise<Skill[]> { return (await apiRequest<{data:Skill[]}>('/api/learning/skills')).data; },
-  async listings(search?: string): Promise<LearningListing[]> { return (await apiRequest<{data:LearningListing[]}>(`/api/learning/listings${queryString({search})}`)).data; },
-  async mine(): Promise<LearningListing[]> { return (await apiRequest<{data:LearningListing[]}>('/api/learning/listings/mine')).data; },
-  async create(input: {skillId:number;title:string;description:string;format:'individual'|'group';difficulty:'beginner'|'intermediate'|'advanced';maxParticipants:number;startTime:string;endTime:string}): Promise<LearningListing> { return (await apiRequest<{data:LearningListing}>('/api/learning/listings',{method:'POST',body:JSON.stringify(input)})).data; },
-  async request(listingId:number,message:string): Promise<void> { await apiRequest(`/api/learning/listings/${listingId}/requests`,{method:'POST',body:JSON.stringify({message})}); },
-  async register(listingId:number): Promise<void> { await apiRequest(`/api/learning/listings/${listingId}/register`,{method:'POST'}); },
-  async unregister(listingId:number): Promise<void> { await apiRequest(`/api/learning/listings/${listingId}/unregister`,{method:'POST'}); },
-  async cancel(listingId:number): Promise<void> { await apiRequest(`/api/learning/listings/${listingId}/cancel`,{method:'POST'}); },
-  async myRequests(): Promise<LearningRequest[]> { return (await apiRequest<{data:LearningRequest[]}>('/api/learning/requests/mine')).data; },
-  async received(): Promise<LearningRequest[]> { return (await apiRequest<{data:LearningRequest[]}>('/api/learning/requests/received')).data; },
-  async decide(requestId:number,decision:'accepted'|'rejected'): Promise<void> { await apiRequest(`/api/learning/requests/${requestId}`,{method:'PATCH',body:JSON.stringify({decision})}); },
-  async schedule(listingId:number,input:{startTime:string;endTime:string;reservationId?:number|null}): Promise<LearningSession> { return (await apiRequest<{data:LearningSession}>(`/api/learning/listings/${listingId}/sessions`,{method:'POST',body:JSON.stringify(input)})).data; },
-  async enrol(requestId:number): Promise<{sessionId:number;waitlisted:boolean}> { return (await apiRequest<{data:{sessionId:number;waitlisted:boolean}}>(`/api/learning/requests/${requestId}/enrol`,{method:'POST'})).data; },
-  async sessions(): Promise<LearningSession[]> { return (await apiRequest<{data:LearningSession[]}>('/api/learning/sessions')).data; },
-  async mySessions(): Promise<LearningSession[]> { return (await apiRequest<{data:LearningSession[]}>('/api/learning/sessions/mine')).data; },
-  async leave(sessionId:number): Promise<void> { await apiRequest(`/api/learning/sessions/${sessionId}/leave`,{method:'POST'}); },
+  async skills(): Promise<Skill[]> {
+    return (await apiRequest<{ data: Skill[] }>('/api/learning/skills')).data;
+  },
+  async listings(search?: string, skillId?: number): Promise<LearningListing[]> {
+    return (
+      await apiRequest<{ data: LearningListing[] }>(`/api/learning/listings${queryString({ search, skillId })}`)
+    ).data;
+  },
+  async mine(): Promise<LearningListing[]> {
+    return (await apiRequest<{ data: LearningListing[] }>('/api/learning/listings/mine')).data;
+  },
+  async create(input: {
+    skillId: number;
+    title: string;
+    description: string;
+    format: 'individual' | 'group';
+    difficulty: 'beginner' | 'intermediate' | 'advanced';
+    maxParticipants: number;
+    startTime: string;
+    endTime: string;
+  }): Promise<LearningListing> {
+    return (
+      await apiRequest<{ data: LearningListing }>('/api/learning/listings', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      })
+    ).data;
+  },
+  async register(listingId: number): Promise<void> {
+    await apiRequest(`/api/learning/listings/${listingId}/register`, { method: 'POST' });
+  },
+  async unregister(listingId: number): Promise<void> {
+    await apiRequest(`/api/learning/listings/${listingId}/unregister`, { method: 'POST' });
+  },
+  async cancel(listingId: number): Promise<void> {
+    await apiRequest(`/api/learning/listings/${listingId}/cancel`, { method: 'POST' });
+  },
+  async myRequests(): Promise<LearningRequest[]> {
+    return (await apiRequest<{ data: LearningRequest[] }>('/api/learning/requests/mine')).data;
+  },
+  async sessions(): Promise<LearningSession[]> {
+    return (await apiRequest<{ data: LearningSession[] }>('/api/learning/sessions')).data;
+  },
+  async mySessions(): Promise<LearningSession[]> {
+    return (await apiRequest<{ data: LearningSession[] }>('/api/learning/sessions/mine')).data;
+  },
 };
 
 export const equipmentApi = {
-  async list(): Promise<Equipment[]> { return (await apiRequest<{data:Equipment[]}>('/api/equipment')).data; },
-  async mine(): Promise<EquipmentLoan[]> { return (await apiRequest<{data:EquipmentLoan[]}>('/api/equipment/loans/mine')).data; },
-  async borrow(input:{equipmentId:number;quantity:number;purpose:string;dueAt:string}): Promise<void> { await apiRequest('/api/equipment/loans',{method:'POST',body:JSON.stringify(input)}); },
-  async returnLoan(loanId:number): Promise<void> { await apiRequest(`/api/equipment/loans/${loanId}/return`,{method:'POST'}); },
+  async list(): Promise<Equipment[]> {
+    return (await apiRequest<{ data: Equipment[] }>('/api/equipment')).data;
+  },
+  async mine(): Promise<EquipmentLoan[]> {
+    return (await apiRequest<{ data: EquipmentLoan[] }>('/api/equipment/loans/mine')).data;
+  },
+  async borrow(input: {
+    equipmentId: number;
+    quantity: number;
+    purpose: string;
+    dueAt: string;
+  }): Promise<void> {
+    await apiRequest('/api/equipment/loans', { method: 'POST', body: JSON.stringify(input) });
+  },
+  async returnLoan(loanId: number): Promise<void> {
+    await apiRequest(`/api/equipment/loans/${loanId}/return`, { method: 'POST' });
+  },
+};
+
+/* ============================================================================
+   Phase 5: Admin API Interfaces and Methods
+   ============================================================================ */
+
+export interface AdminOverviewMetrics {
+  totalStudents: number;
+  activeResources: number;
+  confirmedReservations: number;
+  upcomingReservations: number;
+  activeLoans: number;
+  overdueLoans: number;
+  openListings: number;
+  upcomingEvents: number;
+  totalFeesCollectedPaise: number;
+  totalFeesCollectedInr: number;
+}
+
+export interface AdminUtilization {
+  resourceId: number;
+  code: string;
+  name: string;
+  kind: string;
+  capacity: number;
+  totalBookings: number;
+  bookedHours: number;
+  nextBookingAt: string | null;
+}
+
+export interface AdminAuditLog {
+  logId: number;
+  actorId: number | null;
+  actorName: string | null;
+  actorRoll: string | null;
+  entityType: string;
+  entityId: number | null;
+  action: string;
+  details: Record<string, any>;
+  createdAt: string;
+}
+
+export interface AdminOverview {
+  metrics: AdminOverviewMetrics;
+  topUtilizedResources: AdminUtilization[];
+  recentAudit: AdminAuditLog[];
+}
+
+export interface AdminUser {
+  userId: number;
+  fullName: string;
+  firstName: string;
+  middleName: string | null;
+  lastName: string;
+  email: string;
+  role: string;
+  rollNumber: string | null;
+  department: string | null;
+  admissionYear: number | null;
+  programCode: string | null;
+  isActive: boolean;
+  createdAt: string;
+  totalBookings: number;
+  totalLoans: number;
+}
+
+export interface AdminEquipmentLoan {
+  loanId: number;
+  equipmentId: number;
+  equipmentName: string;
+  category: string;
+  borrowerName: string;
+  borrowerRoll: string;
+  borrowerEmail: string;
+  quantity: number;
+  purpose: string;
+  status: string;
+  borrowedAt: string;
+  dueAt: string;
+  returnedAt: string | null;
+}
+
+export interface MaintenanceWindow {
+  maintenanceId: number;
+  resourceId: number;
+  resourceCode?: string;
+  resourceName?: string;
+  startTime: string;
+  endTime: string;
+  reason: string;
+}
+
+export interface LabTable {
+  tableName: string;
+  rowCount: number;
+  totalSize: string;
+  tableSize: string;
+  indexSize: string;
+}
+
+export interface LabIndex {
+  tableName: string;
+  indexName: string;
+  type: string;
+  isUnique: boolean;
+  definition: string;
+}
+
+export interface LabConstraint {
+  constraintName: string;
+  tableName: string;
+  type: string;
+  definition: string;
+}
+
+export interface LabExplainResult {
+  query: string;
+  durationMs: number;
+  plan: any;
+  planningTimeMs: number;
+  executionTimeMs: number;
+}
+
+export interface LabConcurrency {
+  exclusionConstraints: Array<{ name: string; definition: string }>;
+  activeTriggersCount: number;
+  triggers: Array<{ table: string; name: string; timing: string; event: string }>;
+}
+
+export type Resource = CampusResource;
+
+export const adminApi = {
+  async overview(): Promise<AdminOverview> {
+    return (await apiRequest<{ data: AdminOverview }>('/api/admin/overview')).data;
+  },
+  async users(): Promise<AdminUser[]> {
+    return (await apiRequest<{ data: AdminUser[] }>('/api/admin/users')).data;
+  },
+  async toggleUserStatus(
+    userId: number,
+    input: { isActive: boolean; reason?: string }
+  ): Promise<{ userId: number; isActive: boolean }> {
+    return (
+      await apiRequest<{ data: { userId: number; isActive: boolean } }>(`/api/admin/users/${userId}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      })
+    ).data;
+  },
+  async resources(): Promise<Resource[]> {
+    return (await apiRequest<{ data: Resource[] }>('/api/admin/resources')).data;
+  },
+  async createResource(input: any): Promise<{ resourceId: number }> {
+    return (
+      await apiRequest<{ data: { resourceId: number } }>('/api/admin/resources', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      })
+    ).data;
+  },
+  async updateResource(resourceId: number, input: any): Promise<void> {
+    await apiRequest(`/api/admin/resources/${resourceId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+  async deleteResource(resourceId: number): Promise<void> {
+    await apiRequest(`/api/admin/resources/${resourceId}`, {
+      method: 'DELETE',
+    });
+  },
+  async uploadImage(resourceId: number, file: File): Promise<void> {
+    const buffer = await file.arrayBuffer();
+    await apiRequest(`/api/admin/resources/${resourceId}/image`, {
+      method: 'POST',
+      headers: { 'content-type': file.type },
+      body: buffer,
+    });
+  },
+  async bookings(): Promise<Booking[]> {
+    return (await apiRequest<{ data: Booking[] }>('/api/admin/bookings')).data;
+  },
+  async cancelBooking(reservationId: number, reason: string): Promise<void> {
+    await apiRequest(`/api/admin/bookings/${reservationId}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ reason }),
+    });
+  },
+  async maintenance(): Promise<MaintenanceWindow[]> {
+    return (await apiRequest<{ data: MaintenanceWindow[] }>('/api/admin/maintenance')).data;
+  },
+  async createMaintenance(input: {
+    resourceId: number;
+    startTime: string;
+    endTime: string;
+    reason: string;
+  }): Promise<{ success: boolean; message: string; data?: { conflicts?: number; cancelledBookings?: number } }> {
+    return await apiRequest('/api/admin/maintenance', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+  async deleteMaintenance(maintenanceId: number): Promise<void> {
+    await apiRequest(`/api/admin/maintenance/${maintenanceId}`, { method: 'DELETE' });
+  },
+  async equipment(): Promise<Equipment[]> {
+    return (await apiRequest<{ data: Equipment[] }>('/api/admin/equipment')).data;
+  },
+  async createEquipment(input: {
+    name: string;
+    category: string;
+    description: string;
+    totalQuantity: number;
+  }): Promise<{ equipmentId: number }> {
+    return (
+      await apiRequest<{ data: { equipmentId: number } }>('/api/admin/equipment', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      })
+    ).data;
+  },
+  async updateEquipment(
+    equipmentId: number,
+    input: {
+      name?: string;
+      category?: string;
+      description?: string;
+      totalQuantity?: number;
+      isActive?: boolean;
+    }
+  ): Promise<void> {
+    await apiRequest(`/api/admin/equipment/${equipmentId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+  async deleteEquipment(equipmentId: number): Promise<void> {
+    await apiRequest(`/api/admin/equipment/${equipmentId}`, {
+      method: 'DELETE',
+    });
+  },
+  async loans(): Promise<AdminEquipmentLoan[]> {
+    return (await apiRequest<{ data: AdminEquipmentLoan[] }>('/api/admin/loans')).data;
+  },
+  async labTables(): Promise<LabTable[]> {
+    return (await apiRequest<{ data: LabTable[] }>('/api/admin/lab/tables')).data;
+  },
+  async labIndexes(): Promise<LabIndex[]> {
+    return (await apiRequest<{ data: LabIndex[] }>('/api/admin/lab/indexes')).data;
+  },
+  async labConstraints(): Promise<LabConstraint[]> {
+    return (await apiRequest<{ data: LabConstraint[] }>('/api/admin/lab/constraints')).data;
+  },
+  async labAudit(
+    limit = 50,
+    offset = 0,
+    entityType?: string
+  ): Promise<{ total: number; logs: AdminAuditLog[] }> {
+    return (
+      await apiRequest<{ data: { total: number; logs: AdminAuditLog[] } }>(
+        `/api/admin/lab/audit${queryString({ limit, offset, entityType })}`
+      )
+    ).data;
+  },
+  async labExplain(query: string): Promise<LabExplainResult> {
+    return (
+      await apiRequest<{ data: LabExplainResult }>('/api/admin/lab/explain', {
+        method: 'POST',
+        body: JSON.stringify({ query }),
+      })
+    ).data;
+  },
+  async labConcurrency(): Promise<LabConcurrency> {
+    return (await apiRequest<{ data: LabConcurrency }>('/api/admin/lab/concurrency')).data;
+  },
 };

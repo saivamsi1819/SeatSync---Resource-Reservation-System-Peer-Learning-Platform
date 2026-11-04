@@ -105,11 +105,11 @@ Last updated: **2026-11-02, end of Phase 4 implementation**.
 
 | ID | Requirement | Enforced by / where | Phase | Status |
 |---|---|---|---|---|
-| FR-58 | Admin dashboard: live counts, reservations, utilization, users, maintenance, equipment | Admin module | 5 | Planned |
-| FR-59 | DBMS lab is admin-only and read-only; no student navigation entry | `/admin/lab` + `requireRole('admin')` | 5 | Planned |
-| FR-60 | Every state change writes an audit row with actor, entity, action, JSONB details | `audit_logs` + `logAudit()` | 0 (DB), 1+ (API) | Partial |
-| FR-61 | Evaluation reports (popular skills, leaderboard, utilization, pending requests) | Views + report module | 5 | Planned |
-| FR-62 | Admin can cancel any booking only with a recorded reason | `cancellation_reason` | 0 (DB), 5 | Partial |
+| FR-58 | Admin dashboard: live counts, reservations, utilization, users, maintenance, equipment | Admin module (`/admin/*`) | 5 | Done |
+| FR-59 | DBMS lab is admin-only and read-only; no student navigation entry | `/admin/lab` + `requireRole('admin')` | 5 | Done |
+| FR-60 | Every state change writes an audit row with actor, entity, action, JSONB details | `audit_logs` + `logAudit()` | 0 (DB), 1+ (API) | Done |
+| FR-61 | Evaluation reports (popular skills, leaderboard, utilization, pending requests) | Views (`v_resource_utilization`) + DBMS Lab | 5 | Done |
+| FR-62 | Admin can cancel any booking only with a recorded reason | `cancellation_reason` + `validateBody` | 0 (DB), 5 | Done |
 
 ### 1.8 Usability
 
@@ -226,6 +226,26 @@ Catalogue, room detail/schedule/image endpoints, booking/cancellation, My Bookin
 ### Phase 4 — complete
 
 Library learning events with direct four-place FCFS registration and IST timing, plus transactional equipment loans and returns, are implemented with matching student UI.
+
+### Phase 5 — complete (2026-11-03)
+
+1. Admin portal routes & navigation (`/admin/*`) strictly role-gated by `requireRole('admin')` and `<RequireAdmin>`.
+2. Admin operational views:
+   - Overview with live metrics, utilization leaderboards (`v_resource_utilization`), and recent audit entries.
+   - Facility Resources management: create facility, edit capacity/details, BYTEA image BLOB upload modal.
+   - Centralized Bookings management: filterable campus bookings list, administrative cancellation with mandatory reason.
+   - Maintenance scheduling: calendar window creation with overlap alerts, conflict detection, and deletion.
+   - Equipment inventory & campus loan tracking: stock adjustments, status tracking (active/overdue/returned).
+   - User account administration: roll numbers, departments, suspension/reactivation toggling, and admin account immutability.
+3. DBMS Lab Diagnostics workbench (`/admin/lab`):
+   - Tables & Storage catalog (`pg_total_relation_size`, live tuple counts, relpages).
+   - Index catalog (`btree`, `gist` exclusion, `gin` tsvector, partial unique).
+   - Integrity Constraints catalog (`CHECK`, foreign keys, exclusion constraints).
+   - EXPLAIN ANALYZE workbench with preset queries, execution timing, and strict read-only SELECT guard.
+   - Concurrency & ACID status: active GiST exclusion constraints and database trigger inspection.
+   - Audit Explorer: filterable entity history with structured JSONB state changes.
+4. Comprehensive integration test suite: `backend/tests/test-phase5.js` — **30/30 passing**.
+5. Frontend TypeScript build: `tsc && vite build` — **0 errors**.
 
 ---
 

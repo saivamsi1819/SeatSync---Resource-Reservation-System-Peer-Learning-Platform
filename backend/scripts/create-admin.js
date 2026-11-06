@@ -61,7 +61,7 @@ async function run() {
       if (existing.rows[0].email !== email) {
         throw new Error(
           `An admin already exists with ${existing.rows[0].email}. ` +
-            'Only one admin is allowed; remove the old account first.'
+          'Only one admin is allowed; remove the old account first.'
         );
       }
 

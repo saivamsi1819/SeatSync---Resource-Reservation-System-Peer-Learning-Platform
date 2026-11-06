@@ -65,4 +65,20 @@ async function adminCancel(req, res) {
   res.json({ success: true, data: { status: 'cancelled' }, message: 'Booking cancelled by administrator.' });
 }
 
-module.exports = { availability, create, mine, cancel, all, adminCancel };
+async function pay(req, res, next) {
+  try {
+    const reservationId = parseId(req.params.reservationId);
+    const userId = req.user.user_id || req.user.userId;
+    const idempotencyKey = req.get('x-idempotency-key') || req.body.idempotencyKey;
+    const data = await bookingService.payReservation(userId, reservationId, req.body.pin, idempotencyKey);
+    res.json({
+      success: true,
+      message: 'Booking payment successful.',
+      data,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { availability, create, mine, cancel, all, adminCancel, pay };

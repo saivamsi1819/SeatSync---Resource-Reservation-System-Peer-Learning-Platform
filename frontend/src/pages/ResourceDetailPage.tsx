@@ -16,7 +16,9 @@ import {
   type Booking,
   type CampusResource,
   type ResourceSchedule,
+  type PaymentResult,
 } from '../lib/api';
+import { PaymentModal } from '../components/PaymentModal';
 import {
   formatDate,
   formatCurrency,
@@ -60,6 +62,7 @@ export function ResourceDetailPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [confirmed, setConfirmed] = useState<Booking | null>(null);
+  const [pendingHold, setPendingHold] = useState<Booking | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -178,7 +181,11 @@ export function ResourceDetailPage() {
         feeBasis: participationMode === 'team' ? 'per_person' : 'per_person',
         isPublicEvent,
       });
-      setConfirmed(result);
+      if (result.status === 'payment_hold') {
+        setPendingHold(result);
+      } else {
+        setConfirmed(result);
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         setFormError(err.message);
@@ -559,6 +566,27 @@ export function ResourceDetailPage() {
           </div>
         </aside>
       </div>
+
+      {pendingHold && (
+        <PaymentModal
+          isOpen={true}
+          type="booking"
+          title={`Reserve ${pendingHold.resource.name}`}
+          subtitle={`${pendingHold.title} · ${formatDate(pendingHold.startTime)}`}
+          amountPaise={Math.round((pendingHold.entryFeeAmount || 0) * 100)}
+          amountInr={Number(pendingHold.entryFeeAmount || 0).toFixed(2)}
+          holdExpiresAt={pendingHold.holdExpiresAt}
+          reservationId={pendingHold.reservationId}
+          onSuccess={() => {
+            setConfirmed({ ...pendingHold, status: 'confirmed' });
+            setPendingHold(null);
+          }}
+          onCancel={() => {
+            setPendingHold(null);
+            setFormError('Your reservation is placed on hold. Complete payment under My Bookings to confirm before it expires.');
+          }}
+        />
+      )}
     </div>
   );
 }

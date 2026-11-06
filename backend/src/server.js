@@ -1,8 +1,11 @@
 const config = require('./config/env');
 const db = require('./config/db');
 const { createApp } = require('./app');
+const { cleanupExpiredHolds } = require('./modules/bookings/booking.service');
 
 const app = createApp();
+
+let holdInterval;
 
 const server = app.listen(config.PORT, async () => {
   console.log(`SeatSync API listening on http://localhost:${config.PORT} [${config.NODE_ENV}]`);
@@ -12,6 +15,9 @@ const server = app.listen(config.PORT, async () => {
     console.log(
       `Database: ${database.database} | btree_gist: ${database.btreeGist ? 'active' : 'missing'}`
     );
+    // Run an immediate check and schedule recurring background hold cleanup
+    cleanupExpiredHolds();
+    holdInterval = setInterval(cleanupExpiredHolds, 30000);
   } else {
     console.warn(`Database unavailable: ${database.error}`);
   }
@@ -19,6 +25,7 @@ const server = app.listen(config.PORT, async () => {
 
 async function shutdown(signal) {
   console.log(`\n${signal} received, shutting down.`);
+  if (holdInterval) clearInterval(holdInterval);
   server.close(async () => {
     try {
       await db.close();

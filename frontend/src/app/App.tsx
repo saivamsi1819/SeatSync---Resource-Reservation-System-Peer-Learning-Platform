@@ -1,6 +1,9 @@
 import { useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from '../context/AuthContext';
+import { WalletProvider } from '../context/WalletContext';
+import { SetPinModal } from '../components/SetPinModal';
+import { TopUpModal } from '../components/TopUpModal';
 import { RequireAuth } from '../components/RequireAuth';
 import { RequireAdmin } from '../components/RequireAdmin';
 import { AppShell } from '../components/AppShell';
@@ -16,6 +19,8 @@ import { BookingsPage } from '../pages/BookingsPage';
 import { LearningPage } from '../pages/LearningPage';
 import { EquipmentPage } from '../pages/EquipmentPage';
 import { EventsPage } from '../pages/EventsPage';
+import { ProfilePage } from '../pages/ProfilePage';
+import { WalletPage } from '../pages/WalletPage';
 import { NotFoundPage } from '../pages/NotFoundPage';
 
 // Admin Portal Pages (Phase 5)
@@ -41,8 +46,11 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <ScrollToTop />
-        <Routes>
+        <WalletProvider>
+          <ScrollToTop />
+          <SetPinModal />
+          <TopUpModal />
+          <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
@@ -57,6 +65,8 @@ export default function App() {
               <Route path="learning" element={<LearningPage />} />
               <Route path="equipment" element={<EquipmentPage />} />
               <Route path="events" element={<EventsPage />} />
+              <Route path="profile" element={<ProfilePage />} />
+              <Route path="wallet" element={<WalletPage />} />
             </Route>
           </Route>
 
@@ -75,6 +85,7 @@ export default function App() {
 
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
+        </WalletProvider>
       </AuthProvider>
     </BrowserRouter>
   );

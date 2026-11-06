@@ -208,7 +208,7 @@ export interface Booking {
   expectedAttendees: number;
   startTime: string;
   endTime: string;
-  status: 'pending' | 'confirmed' | 'cancelled' | 'completed';
+  status: 'pending' | 'confirmed' | 'payment_hold' | 'cancelled' | 'completed';
   hasEntryFee: boolean;
   entryFeeAmount: number | null;
   entryFeeDetails: string | null;
@@ -216,6 +216,7 @@ export interface Booking {
   maxTeamSize: number;
   feeBasis: 'per_person' | 'per_team';
   cancellationReason: string | null;
+  holdExpiresAt?: string | null;
   createdAt: string;
   resource: {
     resourceId: number;
@@ -307,6 +308,14 @@ export const bookingApi = {
       method: 'DELETE',
       body: JSON.stringify({ reason }),
     });
+  },
+
+  async pay(reservationId: number | string, pin: string): Promise<PaymentResult> {
+    const res = await apiRequest<{ data: PaymentResult }>(`/api/bookings/${reservationId}/pay`, {
+      method: 'POST',
+      body: JSON.stringify({ pin }),
+    });
+    return res.data;
   },
 };
 
@@ -420,11 +429,91 @@ export const eventApi = {
       })
     ).data;
   },
+  async payEvent(
+    eventId: number,
+    registrationId: number,
+    pin: string
+  ): Promise<PaymentResult> {
+    const res = await apiRequest<{ data: PaymentResult }>(`/api/events/${eventId}/pay`, {
+      method: 'POST',
+      body: JSON.stringify({ registrationId, pin }),
+    });
+    return res.data;
+  },
   async registrations(): Promise<EventRegistration[]> {
     return (await apiRequest<{ data: EventRegistration[] }>('/api/events/registrations/mine')).data;
   },
   async unregister(registrationId: number): Promise<void> {
     await apiRequest(`/api/events/registrations/${registrationId}/unregister`, { method: 'POST' });
+  },
+};
+
+export interface WalletData {
+  balancePaise: number;
+  balanceInr: string;
+  hasPin: boolean;
+  updatedAt?: string;
+}
+
+export interface PaymentResult {
+  transactionId: number;
+  registrationId?: number;
+  reservationId?: number;
+  status: string;
+  amountPaise: number;
+  amountInr: string;
+  walletBalancePaise: number;
+  walletBalanceInr: string;
+}
+
+export interface WalletTransaction {
+  id: string;
+  type: 'payment' | 'topup';
+  title: string;
+  amountPaise: number;
+  amountInr: string;
+  kind: 'charge' | 'refund' | 'topup';
+  status: string;
+  provider: string;
+  createdAt: string;
+  settledAt?: string;
+}
+
+export const walletApi = {
+  async getWallet(): Promise<WalletData> {
+    const res = await apiRequest<{ data: WalletData }>('/api/wallet/me');
+    return res.data;
+  },
+  async setPin(pin: string): Promise<{ success: boolean; message: string }> {
+    return apiRequest<{ success: boolean; message: string }>('/api/wallet/set-pin', {
+      method: 'POST',
+      body: JSON.stringify({ pin }),
+    });
+  },
+  async topUp(amountPaise: number): Promise<{ amountPaise: number; amountInr: string; balancePaise: number; balanceInr: string }> {
+    const res = await apiRequest<{ data: { amountPaise: number; amountInr: string; balancePaise: number; balanceInr: string } }>('/api/wallet/top-up', {
+      method: 'POST',
+      body: JSON.stringify({ amountPaise }),
+    });
+    return res.data;
+  },
+  async getTransactions(): Promise<WalletTransaction[]> {
+    const res = await apiRequest<{ data: WalletTransaction[] }>('/api/wallet/transactions');
+    return res.data;
+  },
+  async payEvent(eventId: number, registrationId: number, pin: string): Promise<PaymentResult> {
+    const res = await apiRequest<{ data: PaymentResult }>(`/api/events/${eventId}/pay`, {
+      method: 'POST',
+      body: JSON.stringify({ registrationId, pin }),
+    });
+    return res.data;
+  },
+  async payBooking(reservationId: number, pin: string): Promise<PaymentResult> {
+    const res = await apiRequest<{ data: PaymentResult }>(`/api/bookings/${reservationId}/pay`, {
+      method: 'POST',
+      body: JSON.stringify({ pin }),
+    });
+    return res.data;
   },
 };
 

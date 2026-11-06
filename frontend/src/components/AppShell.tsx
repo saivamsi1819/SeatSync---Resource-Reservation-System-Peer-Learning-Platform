@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { ChevronDown, LogOut, PlusCircle, User, Wallet } from 'lucide-react';
+import { ChevronDown, LogOut, User, Wallet, X } from 'lucide-react';
 import { Brand } from './Brand';
 import { WalletChip } from './WalletChip';
 import { useAuth } from '../context/AuthContext';
-import { useWallet } from '../context/WalletContext';
 
 function initials(name: string | undefined): string {
   if (!name) return 'SS';
@@ -18,7 +17,6 @@ function initials(name: string | undefined): string {
 
 export function AppShell() {
   const { user, logout } = useAuth();
-  const { openTopUpModal } = useWallet();
   const navigate = useNavigate();
 
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
@@ -131,19 +129,6 @@ export function AppShell() {
                       <span>Campus Wallet</span>
                     </button>
 
-                    <button
-                      type="button"
-                      className="dropdown-item"
-                      role="menuitem"
-                      onClick={() => {
-                        setIsMenuOpen(false);
-                        openTopUpModal();
-                      }}
-                    >
-                      <PlusCircle size={15} style={{ color: '#047857' }} />
-                      <span>Top Up Balance</span>
-                    </button>
-
                     <div className="dropdown-divider" />
 
                     <button
@@ -179,50 +164,58 @@ export function AppShell() {
 
       {/* Sign Out Confirmation Modal */}
       {showSignOutConfirm && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="signout-modal-title">
-          <div className="modal" style={{ maxWidth: '380px', textAlign: 'center', padding: '28px 24px' }}>
-            <div
-              style={{
-                width: '46px',
-                height: '46px',
-                borderRadius: '50%',
-                background: '#fef2f2',
-                color: '#b91c1c',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 16px',
-              }}
-            >
-              <LogOut size={22} />
-            </div>
-
-            <h3 id="signout-modal-title" style={{ margin: '0 0 8px', fontSize: '1.25rem', fontFamily: 'var(--font-serif)' }}>
-              Sign Out of SeatSync?
-            </h3>
-
-            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem', margin: '0 0 24px', lineHeight: 1.45 }}>
-              Are you sure you want to end your current session? You will need your password to sign in again.
-            </p>
-
-            <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !isSigningOut) setShowSignOutConfirm(false);
+          }}
+        >
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="signout-modal-title"
+            style={{ maxWidth: '440px' }}
+          >
+            <div className="modal-head">
+              <div>
+                <p className="eyebrow">Session</p>
+                <h2 id="signout-modal-title">Sign out of SeatSync?</h2>
+              </div>
               <button
                 type="button"
-                className="button-outline"
+                className="icon-button"
                 onClick={() => setShowSignOutConfirm(false)}
                 disabled={isSigningOut}
-                style={{ minWidth: '100px' }}
+                aria-label="Close"
               >
-                Cancel
+                <X size={18} />
+              </button>
+            </div>
+
+            <p className="modal-text">
+              Are you sure you want to end your current session? You will need your roll number and password to sign in again.
+            </p>
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => setShowSignOutConfirm(false)}
+                disabled={isSigningOut}
+              >
+                Stay signed in
               </button>
               <button
                 type="button"
-                className="button-primary"
-                style={{ background: '#b91c1c', borderColor: '#b91c1c', minWidth: '100px' }}
+                className="btn btn-danger"
                 onClick={handleConfirmLogout}
                 disabled={isSigningOut}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               >
-                {isSigningOut ? 'Signing out...' : 'Sign Out'}
+                <LogOut size={14} />
+                <span>{isSigningOut ? 'Signing out…' : 'Sign out'}</span>
               </button>
             </div>
           </div>

@@ -56,7 +56,7 @@ export function TopUpModal() {
       setTimeout(() => {
         setSuccess(null);
         closeTopUpModal();
-      }, 1400);
+      }, 1300);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Top-up failed. Please try again.');
     } finally {
@@ -73,11 +73,11 @@ export function TopUpModal() {
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="topup-title">
-      <div className="modal" style={{ maxWidth: '440px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+      <div className="modal" style={{ maxWidth: '420px', padding: '28px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Wallet size={20} style={{ color: 'var(--color-primary)' }} />
-            <h3 id="topup-title" style={{ margin: 0, fontSize: '1.25rem', fontFamily: 'var(--font-serif)' }}>
+            <Wallet size={20} style={{ color: 'var(--forest)' }} />
+            <h3 id="topup-title" style={{ margin: 0, fontSize: '1.25rem', fontFamily: 'var(--font-serif)', color: 'var(--ink)' }}>
               Top Up Campus Wallet
             </h3>
           </div>
@@ -92,13 +92,14 @@ export function TopUpModal() {
           </button>
         </div>
 
-        <p style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem', marginTop: 0, marginBottom: '16px' }}>
+        <p style={{ color: 'var(--muted)', fontSize: '13px', lineHeight: 1.5, marginTop: 0, marginBottom: '16px' }}>
           Add simulated campus credits to your account. No actual money or external gateway required.
         </p>
 
         <div
           style={{
-            background: 'var(--color-surface-sunken)',
+            background: 'var(--surface-2)',
+            border: '1px solid var(--line)',
             padding: '12px 16px',
             borderRadius: 'var(--radius-md)',
             marginBottom: '16px',
@@ -107,27 +108,28 @@ export function TopUpModal() {
             alignItems: 'center',
           }}
         >
-          <span style={{ fontSize: '0.875rem', color: 'var(--color-text-muted)' }}>Current Balance</span>
-          <strong style={{ fontSize: '1.1rem', color: 'var(--color-primary)' }}>₹{currentBalanceInr}</strong>
+          <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', textTransform: 'uppercase', color: 'var(--muted)', letterSpacing: '0.04em' }}>Current Balance</span>
+          <strong style={{ fontSize: '18px', color: 'var(--forest)', fontFamily: 'var(--font-mono)' }}>₹{currentBalanceInr}</strong>
         </div>
 
         {error && (
-          <div className="alert-error" style={{ marginBottom: '16px', fontSize: '0.875rem' }}>
+          <div className="alert-error" style={{ marginBottom: '16px', fontSize: '13px' }}>
             {error}
           </div>
         )}
 
         {success && (
           <div
+            className="chip-forest"
             style={{
-              background: '#ecfdf5',
-              border: '1px solid #a7f3d0',
-              color: '#065f46',
               padding: '10px 14px',
               borderRadius: 'var(--radius-md)',
-              fontSize: '0.875rem',
+              fontSize: '13px',
               marginBottom: '16px',
               fontWeight: 500,
+              width: '100%',
+              display: 'block',
+              textAlign: 'center',
             }}
           >
             {success}
@@ -136,7 +138,7 @@ export function TopUpModal() {
 
         <form onSubmit={handleTopUp}>
           <div style={{ marginBottom: '16px' }}>
-            <label style={{ display: 'block', fontSize: '0.875rem', fontWeight: 600, marginBottom: '8px' }}>
+            <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, marginBottom: '8px', color: 'var(--ink)' }}>
               Select Amount
             </label>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginBottom: '12px' }}>
@@ -145,12 +147,13 @@ export function TopUpModal() {
                   key={p}
                   type="button"
                   onClick={() => handlePreset(p)}
-                  className={selectedPreset === p ? 'button-primary' : 'button-outline'}
+                  className={selectedPreset === p ? 'btn btn-primary' : 'btn btn-outline'}
                   style={{
                     padding: '8px 4px',
-                    fontSize: '0.875rem',
+                    fontSize: '12.5px',
                     textAlign: 'center',
                     justifyContent: 'center',
+                    fontFamily: 'var(--font-mono)',
                   }}
                 >
                   +₹{p}
@@ -166,7 +169,8 @@ export function TopUpModal() {
                   top: '50%',
                   transform: 'translateY(-50%)',
                   fontWeight: 600,
-                  color: 'var(--color-text-muted)',
+                  color: 'var(--muted)',
+                  fontFamily: 'var(--font-mono)',
                 }}
               >
                 ₹
@@ -175,7 +179,7 @@ export function TopUpModal() {
                 type="text"
                 inputMode="numeric"
                 className="input"
-                style={{ paddingLeft: '28px', fontSize: '1.05rem', fontWeight: 600 }}
+                style={{ paddingLeft: '28px', fontSize: '15px', fontWeight: 600, fontFamily: 'var(--font-mono)' }}
                 placeholder="Enter custom amount"
                 value={customAmount}
                 onChange={handleCustomChange}
@@ -187,24 +191,24 @@ export function TopUpModal() {
           <div
             style={{
               padding: '12px 14px',
-              background: 'var(--color-surface-raised)',
-              border: '1px dashed var(--color-border)',
+              background: 'var(--paper)',
+              border: '1px dashed var(--line-strong)',
               borderRadius: 'var(--radius-md)',
               marginBottom: '20px',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
-              fontSize: '0.9rem',
+              fontSize: '13px',
             }}
           >
-            <span>Balance after top-up:</span>
-            <strong style={{ color: '#047857' }}>₹{newBalanceInr}</strong>
+            <span style={{ color: 'var(--muted)' }}>Balance after top-up:</span>
+            <strong style={{ color: 'var(--forest)', fontFamily: 'var(--font-mono)', fontSize: '14px' }}>₹{newBalanceInr}</strong>
           </div>
 
           <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
             <button
               type="button"
-              className="button-outline"
+              className="btn btn-outline"
               onClick={handleClose}
               disabled={loading}
             >
@@ -212,12 +216,12 @@ export function TopUpModal() {
             </button>
             <button
               type="submit"
-              className="button-primary"
+              className="btn btn-primary"
               disabled={loading || numAmount < 1}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
-              <PlusCircle size={16} />
-              {loading ? 'Adding funds...' : `Add ₹${numAmount > 0 ? numAmount.toLocaleString('en-IN') : '0'}`}
+              <PlusCircle size={15} />
+              <span>{loading ? 'Adding funds...' : `Add ₹${numAmount > 0 ? numAmount.toLocaleString('en-IN') : '0'}`}</span>
             </button>
           </div>
         </form>
@@ -225,4 +229,3 @@ export function TopUpModal() {
     </div>
   );
 }
-

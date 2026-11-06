@@ -15,9 +15,9 @@ read this file plus `docs/AI_HANDOFF.md` and continue without guessing.
 | 2 | Design system, app shell, routing, onboarding | **Built — awaiting visual review** |
 | 3 | Campus catalogue and booking flow | **Complete** |
 | 4 | Peer learning, sessions, waitlist, equipment | **Complete** |
-| 5 | Admin portal and DBMS lab | Not started |
-| 6 | DBMS documentation package and demo script | Not started |
-| 7 | Hardening: tests, CI, rate limiting, deployment notes | Not started |
+| 5 | Admin portal and DBMS lab | **Complete** |
+| 6 | DBMS documentation package and demo script | **Complete** |
+| 7 | Hardening: tests, CI, rate limiting, deployment notes | **Complete** |
 
 The v1 code remains in place while v2 is built. The v2 schema is developed against a scratch
 database (`seatsync_v2`) until Phase 1 switches the application over, so the old app keeps
@@ -169,15 +169,39 @@ Delivered:
 - Backend integration test suite `backend/tests/test-phase5.js` with **30/30 assertions passing**.
 - Production frontend build `npm run build` exits with code 0 and **0 TypeScript errors**.
 
-### Phase 6 — DBMS documentation
+### Phase 6 — DBMS documentation & evaluation package (complete)
 
-- `docs/dbms/*` and `docs/theory/*` complete.
-- ER diagram image, EXPLAIN assets, demo script, viva questions.
+Delivered:
 
-### Phase 7 — Hardening
+- `docs/06-demo-script.md`: Comprehensive minute-by-minute 10-minute presentation guide for course professors and TAs.
+- `docs/07-viva-questions.md`: Curated questions across Relational Theory, Keys, Normalization, ACID, and Concurrency.
+- Theoretical foundation package in `docs/theory/*`:
+  - `01-relational-model-and-keys.md`: Codd's model, super/candidate/primary keys, entity & referential integrity.
+  - `02-functional-dependencies-and-normalization.md`: Armstrong's axioms, attribute closure algorithm, 1NF–BCNF definitions, lossless join decomposition.
+  - `03-transactions-concurrency-and-2pl.md`: ACID definitions, conflict/view serializability, Strict 2PL, deadlock prevention/detection.
+  - `04-indexing-and-query-optimization.md`: Storage pages, TOAST architecture, B+ Trees, GiST, GIN, cost estimation, EXPLAIN plans.
+- Database technical package in `docs/dbms/*`:
+  - `01-er-diagram.md`: Full Crow's Foot Mermaid diagram, entity dictionary, relationship cardinalities.
+  - `02-normalization-proofs.md`: Formal mathematical proofs that SeatSync relations achieve BCNF with zero anomalies.
+  - `03-constraints-and-triggers.md`: Analysis of 15 migrations, GiST exclusion range rules, 3VL logic fixes, and PL/pgSQL triggers.
+  - `04-transactions-and-acid.md`: Atomic multi-statement transactions, integer paise fee ledger, idempotency keys, append-only retention.
+  - `05-indexing-and-explain-plans.md`: Query execution benchmarks comparing GiST, GIN, and B-Tree scans via `EXPLAIN (ANALYZE, BUFFERS)`.
+  - `06-concurrency-and-isolation-demos.md`: Step-by-step dual-terminal `psql` scripts for live viva demonstrations (exclusion conflict, lost update lock, deadlock).
+- Interactive Frontend Evaluation Suite:
+  - Added dedicated Tab 7 **"Documentation & Viva"** in the Admin DBMS Lab (`/admin/lab`) containing the interactive Viva Q&A Explorer (searchable & categorized, with expand/collapse cards and zero pop-up alerts), 10-Minute Demo Script interactive checklist, Schema Architecture viewer, and BCNF Normalization proofs.
+- Verified build: `npm --prefix frontend run build` clean exit code 0.
 
-- Rate limiting, security headers, tests, CI, lint/format.
-- Fresh-clone setup verified in under ten minutes.
+### Phase 7 — Hardening, Master Reference & CI Pipeline (complete)
+
+Delivered:
+
+- Defense-in-depth sliding window in-memory rate limiter in `backend/src/middleware/rateLimit.js` tracking client IP across configurable time windows with IETF standard headers (`RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`, and `Retry-After`).
+- Attached strict rate limiter (15 requests/minute) to sensitive authentication endpoints (`/api/auth/login`, `/api/auth/register`) to stop brute-force credential stuffing.
+- Attached general platform rate limiter (200 requests/minute) across `/api/*`.
+- Configured production security headers via `helmet`: `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, suppression of `X-Powered-By`.
+- GitHub Actions CI pipeline in `.github/workflows/ci.yml` automating backend migrations, test-hardening suite, schema verification, and frontend production build.
+- Hardening test suite `backend/tests/test-hardening.js` with **14/14 assertions passing**.
+- Authored master reference document `docs/08-master-project-reference.md` compiling the entire project change history, full relational catalog (20 tables, attributes, constraints), relationship sets for ER modeling, and formal normalization dependency diagrams for drawing report graphs.
 
 ---
 

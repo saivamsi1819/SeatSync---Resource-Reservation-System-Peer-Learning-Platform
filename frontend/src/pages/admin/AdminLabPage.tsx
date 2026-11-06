@@ -2,15 +2,21 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   AlertCircle,
+  BookOpen,
   CheckCircle,
+  CheckSquare,
+  ChevronDown,
+  ChevronUp,
   Code,
   Database,
   FileText,
   Filter,
+  GraduationCap,
   Layers,
   Play,
   Search,
   ShieldCheck,
+  Square,
   Terminal,
 } from 'lucide-react';
 import {
@@ -23,6 +29,12 @@ import {
   type LabTable,
 } from '../../lib/api';
 import { formatLongDate, formatTime } from '../../lib/time';
+import {
+  DEMO_STEPS,
+  NORMALIZATION_PROOFS,
+  SCHEMA_ENTITIES,
+  VIVA_QUESTIONS,
+} from './labData';
 
 const PRESET_QUERIES = [
   {
@@ -61,8 +73,15 @@ LIMIT 5;`,
 
 export function AdminLabPage() {
   const [activeTab, setActiveTab] = useState<
-    'tables' | 'indexes' | 'constraints' | 'explain' | 'concurrency' | 'audit'
+    'tables' | 'indexes' | 'constraints' | 'explain' | 'concurrency' | 'audit' | 'docs'
   >('tables');
+
+  // Documentation & Viva State
+  const [activeDocSection, setActiveDocSection] = useState<'viva' | 'demo' | 'schemas' | 'normalization'>('viva');
+  const [vivaCategory, setVivaCategory] = useState<string>('All');
+  const [expandedQuestions, setExpandedQuestions] = useState<Record<string, boolean>>({ 'viva-1': true, 'viva-3': true });
+  const [completedDemoSteps, setCompletedDemoSteps] = useState<Record<string, boolean>>({});
+  const [searchViva, setSearchViva] = useState('');
 
   // Tables
   const [tables, setTables] = useState<LabTable[]>([]);
@@ -86,6 +105,10 @@ export function AdminLabPage() {
   const [error, setError] = useState<string | null>(null);
 
   const loadTabData = useCallback(async () => {
+    if (activeTab === 'docs') {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -195,6 +218,13 @@ export function AdminLabPage() {
           onClick={() => setActiveTab('audit')}
         >
           <FileText size={13} style={{ display: 'inline', marginRight: 4 }} /> 6. Audit Trail Explorer
+        </button>
+        <button
+          type="button"
+          className={`tab-pill ${activeTab === 'docs' ? 'active' : ''}`}
+          onClick={() => setActiveTab('docs')}
+        >
+          <BookOpen size={13} style={{ display: 'inline', marginRight: 4 }} /> 7. Documentation &amp; Viva
         </button>
       </div>
 
@@ -495,7 +525,7 @@ export function AdminLabPage() {
             </div>
           )}
         </div>
-      ) : (
+      ) : activeTab === 'audit' ? (
         /* Tab 6: Audit Trail Explorer */
         <div>
           <div className="filter-bar">
@@ -581,6 +611,338 @@ export function AdminLabPage() {
               </tbody>
             </table>
           </div>
+        </div>
+      ) : (
+        /* Tab 7: Documentation & Viva Evaluation Suite */
+        <div>
+          {/* Doc Section Pills */}
+          <div className="tab-pill-bar" style={{ marginBottom: '20px' }}>
+            <button
+              type="button"
+              className={`tab-pill ${activeDocSection === 'viva' ? 'active' : ''}`}
+              onClick={() => setActiveDocSection('viva')}
+            >
+              <GraduationCap size={13} style={{ display: 'inline', marginRight: 4 }} /> Viva Q&amp;A Explorer
+            </button>
+            <button
+              type="button"
+              className={`tab-pill ${activeDocSection === 'demo' ? 'active' : ''}`}
+              onClick={() => setActiveDocSection('demo')}
+            >
+              <Play size={13} style={{ display: 'inline', marginRight: 4 }} /> 10-Minute Demo Script
+            </button>
+            <button
+              type="button"
+              className={`tab-pill ${activeDocSection === 'schemas' ? 'active' : ''}`}
+              onClick={() => setActiveDocSection('schemas')}
+            >
+              <Database size={13} style={{ display: 'inline', marginRight: 4 }} /> Schema &amp; Key Relations
+            </button>
+            <button
+              type="button"
+              className={`tab-pill ${activeDocSection === 'normalization' ? 'active' : ''}`}
+              onClick={() => setActiveDocSection('normalization')}
+            >
+              <ShieldCheck size={13} style={{ display: 'inline', marginRight: 4 }} /> Normalization (BCNF)
+            </button>
+          </div>
+
+          {activeDocSection === 'viva' ? (
+            /* Sub-tab 1: Viva Q&A Explorer */
+            <div>
+              <div className="filter-bar" style={{ marginBottom: '16px', gap: '12px', flexWrap: 'wrap' }}>
+                <label className="filter-search" style={{ minWidth: '260px' }}>
+                  <Search size={15} />
+                  <input
+                    type="search"
+                    className="input"
+                    style={{ border: 'none', background: 'transparent', padding: '0 8px' }}
+                    placeholder="Search viva questions..."
+                    value={searchViva}
+                    onChange={(e) => setSearchViva(e.target.value)}
+                  />
+                </label>
+
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  {['All', 'Keys & Relations', 'Normalization', 'Transactions & ACID', 'Indexing & Storage', 'Concurrency & Isolation'].map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      className={`btn btn-small ${vivaCategory === cat ? 'btn-primary' : 'btn-outline'}`}
+                      style={{ fontSize: '12px' }}
+                      onClick={() => setVivaCategory(cat)}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {VIVA_QUESTIONS
+                  .filter((q) => vivaCategory === 'All' || q.category === vivaCategory)
+                  .filter((q) =>
+                    !searchViva ||
+                    q.question.toLowerCase().includes(searchViva.toLowerCase()) ||
+                    q.shortAnswer.toLowerCase().includes(searchViva.toLowerCase())
+                  )
+                  .map((q) => {
+                    const isExpanded = !!expandedQuestions[q.id];
+                    return (
+                      <div key={q.id} className="panel" style={{ padding: '18px 22px' }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'flex-start',
+                            cursor: 'pointer',
+                            gap: '12px',
+                          }}
+                          onClick={() =>
+                            setExpandedQuestions((prev) => ({
+                              ...prev,
+                              [q.id]: !prev[q.id],
+                            }))
+                          }
+                        >
+                          <div>
+                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '6px' }}>
+                              <span className="chip chip-muted" style={{ fontSize: '11px' }}>
+                                {q.category}
+                              </span>
+                              <span className="mono-label" style={{ fontSize: '11px' }}>
+                                {q.verifiedIn}
+                              </span>
+                            </div>
+                            <h3 style={{ fontSize: '16px', lineHeight: 1.35, color: 'var(--ink)' }}>
+                              {q.question}
+                            </h3>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-small"
+                            style={{ padding: '4px', color: 'var(--muted)' }}
+                            aria-label={isExpanded ? 'Collapse answer' : 'Expand answer'}
+                          >
+                            {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                          </button>
+                        </div>
+
+                        {/* Always display concise answer */}
+                        <p style={{ marginTop: '10px', fontSize: '13.5px', color: 'var(--ink-2)', lineHeight: 1.5 }}>
+                          <strong>Answer summary:</strong> {q.shortAnswer}
+                        </p>
+
+                        {/* Detailed expansion */}
+                        {isExpanded && (
+                          <div
+                            style={{
+                              marginTop: '14px',
+                              paddingTop: '14px',
+                              borderTop: '1px solid var(--line)',
+                            }}
+                          >
+                            <p style={{ fontSize: '13.5px', color: 'var(--ink)', lineHeight: 1.6, marginBottom: '10px' }}>
+                              {q.detailedAnswer}
+                            </p>
+                            {q.codeSnippet && (
+                              <div className="dbms-console" style={{ marginTop: '10px' }}>
+                                <pre style={{ margin: 0, fontSize: '12px' }}>{q.codeSnippet}</pre>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          ) : activeDocSection === 'demo' ? (
+            /* Sub-tab 2: 10-Minute Demo Script */
+            <div>
+              <div className="alert alert-success" style={{ marginBottom: '18px' }}>
+                <CheckCircle size={16} />
+                <div>
+                  <strong>Evaluation Walkthrough:</strong> Follow this interactive checklist minute by minute during your
+                  demonstration to the professor and TA. Check off each milestone as you present it.
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                {DEMO_STEPS.map((step, idx) => {
+                  const isDone = !!completedDemoSteps[step.minute];
+                  return (
+                    <div
+                      key={step.minute}
+                      className="panel"
+                      style={{
+                        padding: '18px 22px',
+                        borderLeft: isDone ? '4px solid var(--forest)' : '4px solid var(--line-strong)',
+                        background: isDone ? 'rgba(31, 92, 69, 0.03)' : 'var(--surface)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-small"
+                            style={{ padding: '2px' }}
+                            onClick={() =>
+                              setCompletedDemoSteps((prev) => ({
+                                ...prev,
+                                [step.minute]: !prev[step.minute],
+                              }))
+                            }
+                          >
+                            {isDone ? (
+                              <CheckSquare size={20} color="var(--forest)" />
+                            ) : (
+                              <Square size={20} color="var(--muted)" />
+                            )}
+                          </button>
+                          <div>
+                            <span className="chip chip-amber" style={{ fontSize: '11px', marginRight: '8px' }}>
+                              {step.minute}
+                            </span>
+                            <strong style={{ fontSize: '16px', color: 'var(--ink)' }}>{step.title}</strong>
+                          </div>
+                        </div>
+                        <span className="chip chip-outline" style={{ fontSize: '11px' }}>
+                          Screen: {step.screen}
+                        </span>
+                      </div>
+
+                      <div style={{ marginTop: '12px', paddingLeft: '32px' }}>
+                        <p style={{ fontSize: '13.5px', color: 'var(--ink-2)', lineHeight: 1.5, marginBottom: '6px' }}>
+                          <strong>Examiner Script:</strong> {step.script}
+                        </p>
+                        <div
+                          style={{
+                            fontSize: '12.5px',
+                            color: 'var(--forest)',
+                            background: 'var(--paper)',
+                            padding: '6px 12px',
+                            borderRadius: '4px',
+                            display: 'inline-block',
+                            marginTop: '4px',
+                          }}
+                        >
+                          <strong>Key Checkpoint:</strong> {step.checkpoint}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : activeDocSection === 'schemas' ? (
+            /* Sub-tab 3: Schema & Key Relations */
+            <div>
+              <div className="panel" style={{ marginBottom: '18px' }}>
+                <h2>Relational Architecture Overview</h2>
+                <p className="page-lede" style={{ fontSize: '14px', marginTop: '6px' }}>
+                  SeatSync consists of 12 normalized tables enforcing strict candidate keys, composite junction keys,
+                  and foreign key referential actions (CASCADE, RESTRICT, and SET NULL).
+                </p>
+              </div>
+
+              <div className="action-grid">
+                {SCHEMA_ENTITIES.map((ent) => (
+                  <div key={ent.name} className="feature-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <code className="mono-val" style={{ fontSize: '14px', fontWeight: 600 }}>
+                        {ent.name}
+                      </code>
+                      <span className="chip chip-success" style={{ fontSize: '11px' }}>
+                        {ent.type}
+                      </span>
+                    </div>
+
+                    <div style={{ fontSize: '12.5px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <div>
+                        <strong>Primary Key:</strong> <span className="mono-val">{ent.primaryKey}</span>
+                      </div>
+                      <div>
+                        <strong>Candidate Keys:</strong>{' '}
+                        {ent.candidateKeys.map((k) => (
+                          <span key={k} className="mono-val" style={{ marginRight: '4px' }}>
+                            {k}
+                          </span>
+                        ))}
+                      </div>
+                      {ent.foreignKeys.length > 0 && (
+                        <div>
+                          <strong>Foreign Keys:</strong>
+                          <ul style={{ margin: '2px 0 0 16px', padding: 0 }}>
+                            {ent.foreignKeys.map((fk) => (
+                              <li key={fk} className="mono-val" style={{ fontSize: '11.5px' }}>
+                                {fk}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+
+                    <div style={{ fontSize: '12px', color: 'var(--muted)', marginTop: '4px' }}>
+                      <strong>Integrity Rules:</strong> {ent.invariants}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            /* Sub-tab 4: Normalization Proofs (BCNF) */
+            <div>
+              <div className="panel" style={{ marginBottom: '18px' }}>
+                <h2>BCNF Normalization Proofs</h2>
+                <p className="page-lede" style={{ fontSize: '14px', marginTop: '6px' }}>
+                  A relation schema R is in Boyce-Codd Normal Form (BCNF) if for every non-trivial functional dependency
+                  X → Y, X is a super key of R. SeatSync relations satisfy BCNF with zero redundancy.
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                {NORMALIZATION_PROOFS.map((np) => (
+                  <div key={np.table} className="panel" style={{ padding: '20px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                      <h3 style={{ fontSize: '18px', color: 'var(--ink)' }}>Table: {np.table}</h3>
+                      <span className="chip chip-success">Achieves {np.form}</span>
+                    </div>
+
+                    <div style={{ fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '10px' }}>
+                      <div>
+                        <strong>Candidate Keys:</strong> <span className="mono-val">{np.candidateKeys}</span>
+                      </div>
+                      <div>
+                        <strong>Functional Dependencies (F):</strong>
+                        <ul style={{ margin: '4px 0 0 20px', padding: 0 }}>
+                          {np.dependencies.map((d) => (
+                            <li key={d} className="mono-val" style={{ fontSize: '12px' }}>
+                              {d}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+
+                    <div
+                      style={{
+                        padding: '10px 14px',
+                        background: 'var(--paper)',
+                        borderRadius: '6px',
+                        borderLeft: '3px solid var(--forest)',
+                      }}
+                    >
+                      <p style={{ fontSize: '13px', color: 'var(--ink)', lineHeight: 1.55 }}>
+                        <strong>Proof of BCNF:</strong> {np.proof}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

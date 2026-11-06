@@ -20,8 +20,8 @@ teaching uses a booked classroom or lab.
 | 3 | Campus catalogue, booking flow, images, admin resources | Complete |
 | 4 | Peer learning, sessions, waitlist, equipment loans | Complete |
 | 5 | Admin portal and admin-only DBMS lab | Complete |
-| 6 | DBMS documentation, demo script, viva questions | Planned |
-| 7 | Rate limiting, CI, deployment hardening | Planned |
+| 6 | DBMS documentation, demo script, viva questions | Complete |
+| 7 | Rate limiting, CI, deployment hardening | Complete |
 
 The room, learning, equipment, and administrative portal & DBMS lab screens are live.
 

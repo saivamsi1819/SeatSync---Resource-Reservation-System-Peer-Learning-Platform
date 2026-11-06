@@ -6,6 +6,12 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "test": "node tests/test-hardening.js",
+    "test:hardening": "node tests/test-hardening.js",
+    "test:auth": "node scripts/test-auth.js",
+    "test:phase3": "node scripts/test-phase3.js",
+    "test:phase5": "node tests/test-phase5.js",
+    "test:all": "node tests/test-hardening.js && node scripts/verify-schema.js && node scripts/test-auth.js && node tests/test-phase5.js",
     "db:create": "node scripts/db-create.js",
     "db:migrate": "node scripts/migrate.js",
     "db:status": "node scripts/migrate.js --status",

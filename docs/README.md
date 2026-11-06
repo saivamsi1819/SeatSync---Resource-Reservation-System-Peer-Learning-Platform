@@ -10,12 +10,13 @@ Read in this order.
 | [03-setup.md](03-setup.md) | developers | How to run it from a fresh clone |
 | [04-project-register.md](04-project-register.md) | everyone | All FR/DR/NFR requirements, decisions, progress, and open items |
 | [05-design-system.md](05-design-system.md) | designers/developers | Visual system, components, screens, responsive rules |
-| 06-demo-script.md | presenter | 10-minute walkthrough for the professors and TA — **written in Phase 6** |
-| 07-viva-questions.md | presenter | Likely DBMS questions with short answers — **written in Phase 6** |
+| [06-demo-script.md](06-demo-script.md) | presenter | 10-minute walkthrough for the professors and TA |
+| [07-viva-questions.md](07-viva-questions.md) | presenter | Comprehensive DBMS viva questions with formal answers |
+| [08-master-project-reference.md](08-master-project-reference.md) | everyone | Master reference: all changes, complete schemas, relationship sets for ER modeling, and normalization dependency diagrams |
 | [AI_HANDOFF.md](AI_HANDOFF.md) | next developer/AI | Current state, invariants, next step, known pitfalls |
 | [adr/](adr/) | developers | Why specific technical decisions were made |
-| [dbms/](dbms/) | presenter + evaluators | Where each DBMS concept is implemented and how to demonstrate it |
-| theory/ | presenter | Pure theory notes: relational model, normal forms, 2PL, serializability — **Phase 6** |
+| [dbms/](dbms/) | presenter + evaluators | Where each DBMS concept is implemented, ER diagrams, normalization proofs, and psql scripts |
+| [theory/](theory/) | presenter | Pure theory notes: relational model, normal forms, 2PL, indexing, serializability |
 
 **Rule:** documentation describes the code that exists. If a doc and the code disagree, the
 code is wrong or the doc is stale — fix one before the demo.

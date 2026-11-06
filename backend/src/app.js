@@ -7,6 +7,7 @@ const config = require('./config/env');
 const db = require('./config/db');
 const { requestLogger } = require('./middleware/logger');
 const { attachCsrfToken, requireCsrf } = require('./middleware/csrf');
+const { rateLimit } = require('./middleware/rateLimit');
 const { errorHandler, notFound } = require('./middleware/errorHandler');
 const authRoutes = require('./modules/auth/auth.routes');
 const resourceRoutes = require('./modules/resources/resource.routes');
@@ -59,6 +60,15 @@ function createApp() {
       timestamp: new Date().toISOString(),
     });
   });
+
+  const apiLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 200,
+    message: 'Too many requests across the platform. Please slow down.',
+    errorCode: 'API_RATE_LIMIT_EXCEEDED',
+  });
+
+  app.use('/api', apiLimiter);
 
   app.use('/api/auth', authRoutes);
   app.use('/api/resources', resourceRoutes);

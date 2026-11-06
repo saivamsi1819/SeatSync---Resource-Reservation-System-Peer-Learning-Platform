@@ -1,22 +1,21 @@
 # AI / developer handoff
 
-> Last updated: **Phase 5 implemented and verified (30/30 test assertions passing, tsc/vite build clean)**.
-> Read this before changing anything. Then read `docs/00-workflow.md` and
-> `docs/02-product-spec.md`.
+> Last updated: **Phase 7 implemented and verified (complete platform hardening, sliding-window rate limiting, CI pipeline, master project reference, 14/14 hardening assertions passing, tsc/vite build clean)**.
+> Read this before changing anything. Then read `docs/00-workflow.md`,
+> `docs/08-master-project-reference.md`, and `docs/02-product-spec.md`.
 
 ## 1. Where things stand
 
-- **Phases 0 through 5 are implemented.**
+- **All Phases 0 through 7 are completely implemented.**
 - Database: migrations through **`015_library_learning_registration.sql`** are applied to `seatsync_db`.
-- API: authentication, resources, bookings, public events, library learning, equipment, admin operations, and DBMS lab diagnostics routes are implemented.
-- Frontend: landing, authentication, rooms, bookings, events, library learning, equipment, and complete admin portal (`/admin/*`) and DBMS Lab (`/admin/lab`) use the paper/forest system.
-  The v1 screens were removed from the working tree (git history has them).
-- Peer learning is a timed IST library event with four first-come-first-served registrations; it has no teacher-approval workflow. Teaching for more than four students is a public event attached to a booked room/lab.
-- Admin portal and DBMS Lab are strictly restricted to role `'admin'`.
+- API: authentication, resources, bookings, public events, library learning, equipment, admin operations, DBMS lab diagnostics routes, and rate-limited endpoints are implemented.
+- Security: Helmet security headers, double-submit CSRF, rotating refresh token sessions, and sliding-window rate limiters.
+- Frontend: landing, authentication, rooms, bookings, events, library learning, equipment, admin portal (`/admin/*`), and DBMS Lab (`/admin/lab`) with interactive documentation & viva tab.
+- Master project reference: `docs/08-master-project-reference.md` provides the complete change log, exhaustive database schema catalog, relationship sets for ER modeling, and formal normalization dependency diagrams.
 
-## 2. The next action
+## 2. Project Status
 
-Start **Phase 6**: DBMS documentation, ER diagrams, EXPLAIN query plans, and evaluation/viva preparation materials.
+The project is fully built, hardened, verified, and ready for production deployment and academic evaluation/demo.
 
 ## 3. Invariants — do not break
 

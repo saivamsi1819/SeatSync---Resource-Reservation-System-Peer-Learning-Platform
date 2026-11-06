@@ -13,6 +13,7 @@ Read in this order.
 | [06-demo-script.md](06-demo-script.md) | presenter | 10-minute walkthrough for the professors and TA |
 | [07-viva-questions.md](07-viva-questions.md) | presenter | Comprehensive DBMS viva questions with formal answers |
 | [08-master-project-reference.md](08-master-project-reference.md) | everyone | Master reference: all changes, complete schemas, relationship sets for ER modeling, and normalization dependency diagrams |
+| [09-presentation-and-viva-guide.md](09-presentation-and-viva-guide.md) | presenters & team | Step-by-step instructions for the slide deck, ER-to-Relational conversion, BCNF proofs, and concurrency demonstrations |
 | [AI_HANDOFF.md](AI_HANDOFF.md) | next developer/AI | Current state, invariants, next step, known pitfalls |
 | [adr/](adr/) | developers | Why specific technical decisions were made |
 | [dbms/](dbms/) | presenter + evaluators | Where each DBMS concept is implemented, ER diagrams, normalization proofs, and psql scripts |

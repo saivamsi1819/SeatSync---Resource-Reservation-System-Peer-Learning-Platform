@@ -8,6 +8,10 @@ teaching uses a booked classroom or lab.
 
 ![SeatSync landing page](docs/assets/ui/landing.png)
 
+> 🎓 **Academic Presentation & Viva Resources:**
+> - 📊 **[PRESENTATION_GUIDE.md](PRESENTATION_GUIDE.md)** — Slide-by-slide deck structure, speaking points, ER conversion rules, and concurrency explanations for professors and teammates.
+> - 📘 **[MASTER_PROJECT_REFERENCE.md](MASTER_PROJECT_REFERENCE.md)** — Complete database catalog (all 20 tables), relationship sets for ER modeling, BCNF normalization proofs, and ASCII dependency diagrams.
+
 ---
 
 ## Status

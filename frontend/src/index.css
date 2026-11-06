@@ -2777,3 +2777,173 @@ svg {
   }
 }
 
+/* ==========================================================================
+   Phase 8: Virtual Campus Wallet & Payment UI
+   ========================================================================== */
+
+.alert-amber {
+  background: #fdf8eb;
+  color: #7b5915;
+  border: 1px solid #fae6ba;
+}
+
+.status-payment_hold {
+  background: #fbf2dc;
+  color: #8c6014;
+  border: 1px solid #ebdcbc;
+}
+
+.booking-payment_hold {
+  border-left: 3px solid var(--clay);
+}
+
+.wallet-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.wallet-chip:hover {
+  background: var(--surface-2);
+  border-color: var(--forest);
+  transform: translateY(-1px);
+}
+
+.wallet-chip-icon {
+  color: var(--forest);
+}
+
+.wallet-chip-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.wallet-chip-amount {
+  font-weight: 700;
+  color: var(--forest);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.wallet-chip-pin-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fbf2dc;
+  color: #8c6014;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* --------------------------------------------------------------------------
+   User Dropdown Menu & Profile Navigation
+   -------------------------------------------------------------------------- */
+
+.user-dropdown-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.user-dropdown-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 3px 8px 3px 3px;
+  cursor: pointer;
+  color: var(--ink);
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+
+.user-dropdown-trigger:hover,
+.user-dropdown-trigger:focus-visible {
+  background: var(--surface-2);
+  border-color: var(--line);
+}
+
+.user-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 220px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+  z-index: 1000;
+  overflow: hidden;
+}
+
+.user-dropdown-header {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.user-dropdown-items {
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dropdown-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.12s ease;
+  text-decoration: none;
+}
+
+.dropdown-item:hover,
+.dropdown-item:focus-visible {
+  background: var(--surface-2);
+  color: var(--forest);
+}
+
+.dropdown-item-danger {
+  color: #b91c1c;
+}
+
+.dropdown-item-danger:hover {
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.dropdown-divider {
+  height: 1px;
+  background: var(--line);
+  margin: 4px 0;
+}
+
+
+

@@ -7,13 +7,16 @@ import {
   MapPin,
   Users,
   X,
+  CreditCard,
 } from 'lucide-react';
 import { ApiError, bookingApi, type Booking } from '../lib/api';
 import { formatCurrency, formatLongDate, formatTime } from '../lib/time';
+import { PaymentModal } from '../components/PaymentModal';
 
 const STATUS_LABELS: Record<string, string> = {
   confirmed: 'Confirmed',
   pending: 'Pending',
+  payment_hold: 'Payment Hold',
   cancelled: 'Cancelled',
   completed: 'Completed',
 };
@@ -21,13 +24,17 @@ const STATUS_LABELS: Record<string, string> = {
 function BookingCard({
   booking,
   onCancel,
+  onPay,
 }: {
   booking: Booking;
   onCancel: (booking: Booking) => void;
+  onPay: (booking: Booking) => void;
 }) {
-  const active = booking.status === 'confirmed' || booking.status === 'pending';
+  const isHold = booking.status === 'payment_hold';
+  const active = booking.status === 'confirmed' || booking.status === 'pending' || isHold;
   const future = new Date(booking.startTime) > new Date();
   const canCancel = active && future;
+  const isHoldExpired = isHold && booking.holdExpiresAt && new Date(booking.holdExpiresAt) <= new Date();
 
   return (
     <article className={`booking-card booking-${booking.status}`}>
@@ -48,7 +55,7 @@ function BookingCard({
 
       <div className="booking-body">
         <div className="booking-top">
-          <span className={`status status-${booking.status}`}>{STATUS_LABELS[booking.status]}</span>
+          <span className={`status status-${booking.status}`}>{STATUS_LABELS[booking.status] || booking.status}</span>
           <span className="mono-label">{booking.resource.code}</span>
         </div>
         <h2>{booking.title}</h2>
@@ -64,12 +71,28 @@ function BookingCard({
           <Users size={14} /> {booking.expectedAttendees} expected
           {booking.hasEntryFee && ` · ${formatCurrency(booking.entryFeeAmount)} entry fee`}
         </p>
+        {isHold && (
+          <p style={{ color: isHoldExpired ? 'var(--danger)' : 'var(--clay)', fontWeight: 600, fontSize: '13px' }}>
+            {isHoldExpired ? 'Hold expired. Release in progress.' : 'Temporary hold active. Pay to confirm reservation.'}
+          </p>
+        )}
         {booking.cancellationReason && (
           <p className="booking-reason">Cancelled: {booking.cancellationReason}</p>
         )}
       </div>
 
       <div className="booking-actions">
+        {isHold && !isHoldExpired && (
+          <button
+            type="button"
+            className="btn btn-primary btn-small"
+            style={{ marginRight: '6px' }}
+            onClick={() => onPay(booking)}
+          >
+            <CreditCard size={14} style={{ marginRight: '4px' }} />
+            Pay fee
+          </button>
+        )}
         {canCancel ? (
           <button type="button" className="btn btn-outline btn-small" onClick={() => onCancel(booking)}>
             Cancel booking
@@ -94,7 +117,9 @@ export function BookingsPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [target, setTarget] = useState<Booking | null>(null);
+  const [payTarget, setPayTarget] = useState<Booking | null>(null);
   const [reason, setReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
@@ -119,7 +144,7 @@ export function BookingsPage() {
   const upcoming = bookings.filter(
     (booking) =>
       new Date(booking.startTime) >= now &&
-      (booking.status === 'confirmed' || booking.status === 'pending')
+      (booking.status === 'confirmed' || booking.status === 'pending' || booking.status === 'payment_hold')
   );
   const history = bookings.filter(
     (booking) =>
@@ -165,6 +190,8 @@ export function BookingsPage() {
         </Link>
       </header>
 
+      {notice && <div className="alert alert-success">{notice}</div>}
+
       {loading && (
         <div className="detail-loading">
           <span className="spinner" aria-hidden="true" /> Loading bookings…
@@ -206,7 +233,12 @@ export function BookingsPage() {
             ) : (
               <div className="booking-list">
                 {upcoming.map((booking) => (
-                  <BookingCard key={booking.reservationId} booking={booking} onCancel={setTarget} />
+                  <BookingCard
+                    key={booking.reservationId}
+                    booking={booking}
+                    onCancel={setTarget}
+                    onPay={setPayTarget}
+                  />
                 ))}
               </div>
             )}
@@ -220,7 +252,12 @@ export function BookingsPage() {
               </div>
               <div className="booking-list">
                 {history.map((booking) => (
-                  <BookingCard key={booking.reservationId} booking={booking} onCancel={setTarget} />
+                  <BookingCard
+                    key={booking.reservationId}
+                    booking={booking}
+                    onCancel={setTarget}
+                    onPay={setPayTarget}
+                  />
                 ))}
               </div>
             </section>
@@ -296,6 +333,25 @@ export function BookingsPage() {
         <AlertTriangle size={14} /> Cancellations are final. The slot is released immediately for
         other students.
       </p>
+
+      {payTarget && (
+        <PaymentModal
+          isOpen={true}
+          type="booking"
+          title={`Pay for ${payTarget.resource.name}`}
+          subtitle={`${payTarget.title} · ${formatLongDate(payTarget.startTime)}`}
+          amountPaise={Math.round((payTarget.entryFeeAmount || 0) * 100)}
+          amountInr={Number(payTarget.entryFeeAmount || 0).toFixed(2)}
+          holdExpiresAt={payTarget.holdExpiresAt}
+          reservationId={payTarget.reservationId}
+          onSuccess={() => {
+            setPayTarget(null);
+            setNotice(`Payment successful! Reservation confirmed for ${payTarget.resource.name}.`);
+            void load();
+          }}
+          onCancel={() => setPayTarget(null)}
+        />
+      )}
     </div>
   );
 }

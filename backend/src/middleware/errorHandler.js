@@ -61,6 +61,13 @@ function errorHandler(err, req, res, next) {
 
   // CHECK violation: 23514. Trigger messages are intentionally user-facing.
   if (err.code === '23514') {
+    if (err.constraint === 'wallet_balance_nonnegative') {
+      return res.status(400).json({
+        success: false,
+        error: 'INSUFFICIENT_FUNDS',
+        message: 'Insufficient wallet balance for this payment.',
+      });
+    }
     return res.status(400).json({
       success: false,
       error: 'RULE_VIOLATION',

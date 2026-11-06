@@ -1,3 +1,4 @@
+const bcrypt = require('bcryptjs');
 const db = require('../../config/db');
 const { AppError } = require('../../lib/errors');
 const { logAudit } = require('../../services/auditService');
@@ -7,7 +8,7 @@ const BOOKING_SELECT = `
          r.expected_attendees, r.start_time, r.end_time, r.status,
          r.has_entry_fee, r.entry_fee_amount, r.entry_fee_details, r.is_credit_bearing,
          r.participation_mode, r.max_team_size, r.fee_basis,
-         r.cancellation_reason, r.created_at, r.updated_at,
+         r.cancellation_reason, r.hold_expires_at, r.created_at, r.updated_at,
          res.code AS resource_code, res.name AS resource_name, res.kind AS resource_kind,
          res.capacity AS resource_capacity, res.block_code, b.name AS block_name,
          u.full_name AS user_name, u.roll_number AS user_roll_number
@@ -35,6 +36,7 @@ function toBooking(row, { includeOwner = false } = {}) {
     maxTeamSize: row.max_team_size,
     feeBasis: row.fee_basis,
     cancellationReason: row.cancellation_reason,
+    holdExpiresAt: row.hold_expires_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     resource: {
@@ -111,12 +113,41 @@ async function getBookingById(reservationId, { includeOwner = false } = {}) {
   return toBooking(result.rows[0], { includeOwner });
 }
 
+async function cleanupExpiredHolds() {
+  try {
+    const result = await db.query(
+      `UPDATE reservations
+          SET status = 'cancelled', cancellation_reason = 'Payment hold expired'
+        WHERE status = 'payment_hold'
+          AND hold_expires_at <= NOW()
+        RETURNING reservation_id;`
+    );
+    if (result.rowCount > 0) {
+      console.log(`[holds] released ${result.rowCount} expired reservation hold(s)`);
+    }
+    return result.rowCount;
+  } catch (err) {
+    console.error('[holds] cleanup error:', err.message);
+    return 0;
+  }
+}
+
 async function createBooking(userId, input) {
   const start = new Date(input.startTime);
   const end = new Date(input.endTime);
   validateWindow(start, end);
 
   const bookingId = await db.withTransaction(async (client) => {
+    // Release any expired holds on this specific resource first
+    await client.query(
+      `UPDATE reservations
+          SET status = 'cancelled', cancellation_reason = 'Payment hold expired'
+        WHERE resource_id = $1
+          AND status = 'payment_hold'
+          AND hold_expires_at <= NOW();`,
+      [input.resourceId]
+    );
+
     const resourceResult = await client.query(
       `SELECT resource_id, name, kind, capacity, min_occupancy, is_active
          FROM resources
@@ -150,14 +181,18 @@ async function createBooking(userId, input) {
       );
     }
 
+    const hasFee = Boolean(input.hasEntryFee && Number(input.entryFeeAmount) > 0);
+    const initialStatus = hasFee ? 'payment_hold' : 'confirmed';
+    const holdExpiresAt = hasFee ? new Date(Date.now() + 10 * 60 * 1000) : null;
     const amount = input.hasEntryFee ? input.entryFeeAmount : null;
 
     const inserted = await client.query(
       `INSERT INTO reservations
          (user_id, resource_id, title, description, purpose, expected_attendees,
           start_time, end_time, has_entry_fee, entry_fee_amount, entry_fee_details,
-          is_credit_bearing, participation_mode, max_team_size, fee_basis, is_public_event)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+          is_credit_bearing, participation_mode, max_team_size, fee_basis, is_public_event,
+          status, hold_expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
        RETURNING reservation_id;`,
       [
         userId,
@@ -176,6 +211,8 @@ async function createBooking(userId, input) {
         input.maxTeamSize,
         input.feeBasis,
         input.isPublicEvent,
+        initialStatus,
+        holdExpiresAt,
       ]
     );
 
@@ -185,21 +222,24 @@ async function createBooking(userId, input) {
       actorId: userId,
       entityType: 'reservation',
       entityId: reservationId,
-      action: 'CONFIRMED',
+      action: hasFee ? 'PAYMENT_HOLD' : 'CONFIRMED',
       details: {
         resourceId: Number(input.resourceId),
         startTime: start.toISOString(),
         endTime: end.toISOString(),
         expectedAttendees: input.expectedAttendees,
+        holdExpiresAt: holdExpiresAt ? holdExpiresAt.toISOString() : null,
       },
     });
 
     await notify(
       client,
       userId,
-      'booking_confirmed',
-      'Booking confirmed',
-      `${resource.name} · ${start.toISOString()}`
+      hasFee ? 'request_received' : 'booking_confirmed',
+      hasFee ? 'Payment hold placed' : 'Booking confirmed',
+      hasFee
+        ? `${resource.name} · Complete payment within 10 minutes to confirm.`
+        : `${resource.name} · ${start.toISOString()}`
     );
 
     return reservationId;
@@ -294,10 +334,177 @@ async function cancelBooking(reservationId, userId, { reason, isAdmin = false })
   });
 }
 
+async function payReservation(userId, reservationId, pin, idempotencyKey) {
+  if (!pin || !/^\d{4}$/.test(pin)) {
+    throw new AppError(400, 'INVALID_PIN_FORMAT', 'Transaction PIN must be exactly 4 numeric digits.');
+  }
+
+  // Pre-check: cancel expired hold atomically in its own committed query
+  const expiredCheck = await db.query(
+    `UPDATE reservations
+        SET status = 'cancelled', cancellation_reason = 'Payment hold expired'
+      WHERE reservation_id = $1
+        AND status = 'payment_hold'
+        AND hold_expires_at IS NOT NULL
+        AND hold_expires_at <= NOW()
+     RETURNING reservation_id;`,
+    [reservationId]
+  );
+  if (expiredCheck.rowCount > 0) {
+    throw new AppError(400, 'HOLD_EXPIRED', 'Your temporary payment hold has expired. Please rebook the room.');
+  }
+
+  try {
+    return await db.withTransaction(async (client) => {
+      // 1. Lock wallet
+      const walletRes = await client.query(
+        `SELECT user_id, balance_paise, pin_hash
+           FROM wallets
+          WHERE user_id = $1
+          FOR UPDATE;`,
+        [userId]
+      );
+      if (walletRes.rowCount === 0) {
+        throw new AppError(404, 'WALLET_NOT_FOUND', 'Wallet not found.');
+      }
+      const wallet = walletRes.rows[0];
+      if (!wallet.pin_hash) {
+        throw new AppError(400, 'PIN_NOT_SET', 'Transaction PIN has not been set. Please configure your 4-digit PIN first.');
+      }
+
+      // 2. Validate PIN
+      const pinMatches = await bcrypt.compare(String(pin), wallet.pin_hash);
+      if (!pinMatches) {
+        throw new AppError(400, 'INVALID_PIN', 'Incorrect 4-digit transaction PIN.');
+      }
+
+      // 3. Lock reservation
+      const resResult = await client.query(
+        `SELECT r.reservation_id, r.user_id, r.status, r.has_entry_fee,
+                r.entry_fee_amount, r.hold_expires_at, r.title, res.name AS resource_name
+           FROM reservations r
+           JOIN resources res ON res.resource_id = r.resource_id
+          WHERE r.reservation_id = $1
+          FOR UPDATE OF r;`,
+        [reservationId]
+      );
+      if (resResult.rowCount === 0) {
+        throw new AppError(404, 'BOOKING_NOT_FOUND', 'Reservation not found.');
+      }
+      const reservation = resResult.rows[0];
+
+      if (Number(reservation.user_id) !== Number(userId)) {
+        throw new AppError(403, 'FORBIDDEN', 'You can only pay for your own booking.');
+      }
+
+      if (reservation.status === 'confirmed') {
+        throw new AppError(400, 'ALREADY_PAID', 'This reservation is already paid and confirmed.');
+      }
+
+      if (reservation.status !== 'payment_hold') {
+        throw new AppError(400, 'NOT_IN_PAYMENT_HOLD', 'This reservation is not awaiting payment.');
+      }
+
+      // Expiration check (in case hold expired just now)
+      if (reservation.hold_expires_at && new Date(reservation.hold_expires_at) <= new Date()) {
+        throw new AppError(400, 'HOLD_EXPIRED', 'Your temporary payment hold has expired. Please rebook the room.');
+      }
+
+      if (!reservation.has_entry_fee || !reservation.entry_fee_amount) {
+        throw new AppError(400, 'NO_FEE_REQUIRED', 'This reservation does not require payment.');
+      }
+
+      const amountPaise = Math.round(Number(reservation.entry_fee_amount) * 100);
+      if (amountPaise <= 0) {
+        throw new AppError(400, 'NO_FEE_REQUIRED', 'This reservation has zero fee.');
+      }
+
+      // 4. Atomically debit wallet
+      const debitRes = await client.query(
+        `UPDATE wallets
+          SET balance_paise = balance_paise - $1
+        WHERE user_id = $2
+          AND balance_paise >= $1
+       RETURNING balance_paise;`,
+        [amountPaise, userId]
+      );
+
+      if (debitRes.rowCount === 0) {
+        throw new AppError(
+          400,
+          'INSUFFICIENT_FUNDS',
+          `Insufficient wallet balance. Required: ₹${(amountPaise / 100).toFixed(2)}, Available: ₹${(Number(wallet.balance_paise) / 100).toFixed(2)}.`
+        );
+      }
+      const newBalancePaise = Number(debitRes.rows[0].balance_paise);
+
+      // 5. Create fee_transaction and settle
+      const idKey = idempotencyKey || `booking-pay-${reservationId}-${Date.now()}`;
+      const txInsert = await client.query(
+        `INSERT INTO fee_transactions (
+         reservation_id, payer_user_id, kind, amount_paise, status, idempotency_key, provider, provider_reference
+       ) VALUES ($1, $2, 'charge', $3, 'initiated', $4, 'campus_wallet', $5)
+       RETURNING transaction_id;`,
+        [reservationId, userId, amountPaise, idKey, `wallet-tx-${Date.now()}`]
+      );
+      const txId = Number(txInsert.rows[0].transaction_id);
+
+      await client.query(
+        `UPDATE fee_transactions
+          SET status = 'succeeded', settled_at = NOW()
+        WHERE transaction_id = $1;`,
+        [txId]
+      );
+
+      await logAudit(client, {
+        actorId: userId,
+        entityType: 'reservation',
+        entityId: Number(reservationId),
+        action: 'PAID',
+        details: {
+          transactionId: txId,
+          amountPaise,
+          newBalancePaise,
+        },
+      });
+
+      await notify(
+        client,
+        userId,
+        'booking_confirmed',
+        'Booking payment successful',
+        `${reservation.title} at ${reservation.resource_name} is now confirmed.`
+      );
+
+      return {
+        transactionId: txId,
+        reservationId: Number(reservationId),
+        status: 'confirmed',
+        amountPaise,
+        amountInr: (amountPaise / 100).toFixed(2),
+        walletBalancePaise: newBalancePaise,
+        walletBalanceInr: (newBalancePaise / 100).toFixed(2),
+      };
+    });
+  } catch (err) {
+    if (err.code === 'HOLD_EXPIRED') {
+      await db.query(
+        `UPDATE reservations
+          SET status = 'cancelled', cancellation_reason = 'Payment hold expired'
+        WHERE reservation_id = $1 AND status = 'payment_hold';`,
+        [reservationId]
+      );
+    }
+    throw err;
+  }
+}
+
 module.exports = {
   createBooking,
   getBookingById,
   listMyBookings,
   listAllBookings,
   cancelBooking,
+  cleanupExpiredHolds,
+  payReservation,
 };

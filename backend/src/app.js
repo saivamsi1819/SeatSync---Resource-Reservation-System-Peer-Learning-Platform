@@ -16,6 +16,7 @@ const adminRoutes = require('./modules/admin/admin.routes');
 const learningRoutes = require('./modules/learning/learning.routes');
 const equipmentRoutes = require('./modules/equipment/equipment.routes');
 const eventRoutes = require('./modules/events/event.routes');
+const walletRoutes = require('./modules/wallet/wallet.routes');
 
 function createApp() {
   const app = express();
@@ -77,6 +78,7 @@ function createApp() {
   app.use('/api/learning', learningRoutes);
   app.use('/api/equipment', equipmentRoutes);
   app.use('/api/events', eventRoutes);
+  app.use('/api/wallet', walletRoutes);
 
   app.use(notFound);
   app.use(errorHandler);

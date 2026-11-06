@@ -25,7 +25,8 @@ teaching uses a booked classroom or lab.
 | 4 | Peer learning, sessions, waitlist, equipment loans | Complete |
 | 5 | Admin portal and admin-only DBMS lab | Complete |
 | 6 | DBMS documentation, demo script, viva questions | Complete |
-| 7 | Rate limiting, CI, deployment hardening | Complete |
+| 7 | Rate limiting, security and deployment hardening | Complete |
+| 8 | Virtual Campus Wallet, atomic payment engine, 4-digit PIN, ACID concurrency control | Complete |
 
 The room, learning, equipment, and administrative portal & DBMS lab screens are live.
 
@@ -49,6 +50,7 @@ The room, learning, equipment, and administrative portal & DBMS lab screens are 
   arrives in Phase 3.
 - **Administrative portal** — role-gated under `/admin/*` (`requireRole('admin')` and `<RequireAdmin>`); campus overview with utilization leaderboards (`v_resource_utilization`), facility create/edit/BYTEA photo upload, booking management with mandatory cancellation reason, maintenance scheduling with overlap detection, equipment inventory, and user account suspension.
 - **Admin DBMS Lab** — read-only diagnostics workbench (`/admin/lab`) displaying PostgreSQL storage footprints and live tuple counts, btree/gist/gin index catalog, integrity constraints catalog (CHECK, FK, GiST exclusion), EXPLAIN ANALYZE workbench with preset queries and mutation rejection, concurrency ACID status, and audit history explorer.
+- **Virtual Campus Wallet & Payment System (Phase 8)** — simulated campus wallet with ₹2,000 initial balance credited atomically on student registration; bcrypt-hashed 4-digit transaction PIN; atomic wallet debits with conditional updates; temporary booking holds (`payment_hold`) protected by GiST exclusion constraints preventing double bookings; background hold cleaner; idempotency protection and complete ACID transaction rollback on payment failures.
 - **A new UI** — warm paper/forest editorial design, responsive landing, login, registration,
   protected dashboard, 404, loading and error states.
 

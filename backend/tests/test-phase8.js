@@ -390,6 +390,24 @@ async function main() {
       assert.equal(regBStatus.rows[0].status, 'refunded');
     });
 
+    // 10a. Attendee can re-register and pay again for the same event after unregistering
+    const reregB = await studentB.post(`/api/events/${reservationId}/register`, {});
+    assert.equal(reregB.status, 201);
+    const reregBId = Number(reregB.json.data.registrationId);
+    const repayB = await studentB.post(`/api/events/${reservationId}/pay`, {
+      registrationId: reregBId,
+      pin: PIN,
+    });
+    const orgWalletAfterRepay = await studentA.get('/api/wallet/me');
+    check('Attendee can re-register and pay again after unregistering', () => {
+      assert.equal(repayB.status, 200);
+      assert.equal(repayB.json.data.walletBalancePaise, 190000);
+      assert.equal(orgWalletAfterRepay.json.data.balancePaise, 205000);
+    });
+    // Clean up by unregistering again so balances return to 200000 / 195000
+    const unregBAgain = await studentB.post(`/api/events/registrations/${reregBId}/unregister`, {});
+    assert.equal(unregBAgain.status, 200);
+
     // 10b. Organizer cancels paid event -> paid attendee gets automatic refund
     const event2Res = await studentA.post('/api/bookings', {
       resourceId: testResourceId,

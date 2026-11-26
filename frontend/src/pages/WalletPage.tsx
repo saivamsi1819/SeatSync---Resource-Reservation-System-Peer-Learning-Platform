@@ -187,7 +187,17 @@ export function WalletPage() {
                 </thead>
                 <tbody>
                   {transactions.map((tx) => {
-                    const isCredit = tx.type === 'topup' || tx.kind === 'refund';
+                    const isCredit = tx.type === 'topup' || tx.kind === 'refund' || tx.kind === 'credit';
+                    const typeLabel =
+                      tx.type === 'topup'
+                        ? 'Top-Up'
+                        : tx.kind === 'refund'
+                          ? 'Refund'
+                          : tx.kind === 'credit'
+                            ? 'Event Fee'
+                            : tx.kind === 'refund_debit'
+                              ? 'Refund Issued'
+                              : 'Debit';
                     return (
                       <tr key={tx.id} style={{ borderBottom: '1px solid var(--line)' }}>
                         <td style={{ padding: '14px 16px' }}>
@@ -196,7 +206,7 @@ export function WalletPage() {
                             style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', padding: '2px 8px' }}
                           >
                             {isCredit ? <ArrowDownLeft size={12} /> : <ArrowUpRight size={12} />}
-                            {tx.type === 'topup' ? 'Top-Up' : tx.kind === 'refund' ? 'Refund' : 'Debit'}
+                            {typeLabel}
                           </span>
                         </td>
                         <td style={{ padding: '14px 16px', fontWeight: 500, color: 'var(--ink)' }}>{tx.title}</td>

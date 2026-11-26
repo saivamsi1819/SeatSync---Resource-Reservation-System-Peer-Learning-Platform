@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const db = require('../../config/db');
 const { AppError } = require('../../lib/errors');
 const { logAudit } = require('../../services/auditService');
+const { refundEventRegistrations } = require('../events/event.service');
 
 const BOOKING_SELECT = `
   SELECT r.reservation_id, r.user_id, r.resource_id, r.title, r.description, r.purpose,
@@ -181,9 +182,8 @@ async function createBooking(userId, input) {
       );
     }
 
-    const hasFee = Boolean(input.hasEntryFee && Number(input.entryFeeAmount) > 0);
-    const initialStatus = hasFee ? 'payment_hold' : 'confirmed';
-    const holdExpiresAt = hasFee ? new Date(Date.now() + 10 * 60 * 1000) : null;
+    const initialStatus = 'confirmed';
+    const holdExpiresAt = null;
     const amount = input.hasEntryFee ? input.entryFeeAmount : null;
 
     const inserted = await client.query(
@@ -222,24 +222,22 @@ async function createBooking(userId, input) {
       actorId: userId,
       entityType: 'reservation',
       entityId: reservationId,
-      action: hasFee ? 'PAYMENT_HOLD' : 'CONFIRMED',
+      action: 'CONFIRMED',
       details: {
         resourceId: Number(input.resourceId),
         startTime: start.toISOString(),
         endTime: end.toISOString(),
         expectedAttendees: input.expectedAttendees,
-        holdExpiresAt: holdExpiresAt ? holdExpiresAt.toISOString() : null,
+        holdExpiresAt: null,
       },
     });
 
     await notify(
       client,
       userId,
-      hasFee ? 'request_received' : 'booking_confirmed',
-      hasFee ? 'Payment hold placed' : 'Booking confirmed',
-      hasFee
-        ? `${resource.name} · Complete payment within 10 minutes to confirm.`
-        : `${resource.name} · ${start.toISOString()}`
+      'booking_confirmed',
+      'Booking confirmed',
+      `${resource.name} · ${start.toISOString()}`
     );
 
     return reservationId;
@@ -308,6 +306,10 @@ async function cancelBooking(reservationId, userId, { reason, isAdmin = false })
     if (booking.status === 'completed') {
       throw new AppError(400, 'ALREADY_COMPLETED', 'Completed bookings cannot be cancelled.');
     }
+
+    // Refund all paid registrations before marking the reservation cancelled
+    // (validate_registration trigger requires reservation status = 'confirmed').
+    await refundEventRegistrations(client, reservationId, reason, userId);
 
     await client.query(
       `UPDATE reservations

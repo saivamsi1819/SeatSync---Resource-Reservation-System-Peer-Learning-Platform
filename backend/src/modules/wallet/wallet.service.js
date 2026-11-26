@@ -114,7 +114,7 @@ async function topUpWallet(userId, amountPaise) {
 }
 
 async function getTransactions(userId) {
-  // 1. Fee transactions from fee_transactions joined with reservations/events
+  // 1. Fee transactions where user is the payer (charges & refunds)
   const feeRes = await db.query(
     `SELECT t.transaction_id, t.kind, t.amount_paise, t.status, t.provider, t.settled_at, t.created_at,
             COALESCE(res.title, event_res.title, 'Campus fee') AS title,
@@ -124,6 +124,22 @@ async function getTransactions(userId) {
        LEFT JOIN event_registrations reg ON reg.registration_id = t.registration_id
        LEFT JOIN reservations event_res ON event_res.reservation_id = reg.reservation_id
       WHERE t.payer_user_id = $1
+      ORDER BY t.created_at DESC
+      LIMIT 50;`,
+    [userId]
+  );
+
+  // 1b. Event registration fees received / refunded as organizer
+  const organizerRes = await db.query(
+    `SELECT t.transaction_id, t.kind, t.amount_paise, t.status, t.provider, t.settled_at, t.created_at,
+            event_res.title AS title, u.full_name AS participant_name
+       FROM fee_transactions t
+       JOIN event_registrations reg ON reg.registration_id = t.registration_id
+       JOIN reservations event_res ON event_res.reservation_id = reg.reservation_id
+       JOIN users u ON u.user_id = t.payer_user_id
+      WHERE event_res.user_id = $1
+        AND t.payer_user_id <> $1
+        AND t.status = 'succeeded'
       ORDER BY t.created_at DESC
       LIMIT 50;`,
     [userId]
@@ -147,6 +163,21 @@ async function getTransactions(userId) {
       amountPaise: Number(r.amount_paise),
       amountInr: (Number(r.amount_paise) / 100).toFixed(2),
       kind: r.kind, // 'charge' or 'refund'
+      status: r.status,
+      provider: r.provider,
+      createdAt: r.created_at,
+      settledAt: r.settled_at,
+    })),
+    ...organizerRes.rows.map((r) => ({
+      id: `org-${r.transaction_id}`,
+      type: 'payment',
+      title:
+        r.kind === 'charge'
+          ? `Event fee received · ${r.title} (${r.participant_name})`
+          : `Event refund issued · ${r.title} (${r.participant_name})`,
+      amountPaise: Number(r.amount_paise),
+      amountInr: (Number(r.amount_paise) / 100).toFixed(2),
+      kind: r.kind === 'charge' ? 'credit' : 'refund_debit',
       status: r.status,
       provider: r.provider,
       createdAt: r.created_at,

@@ -25,7 +25,14 @@ const STUDENT_B = '124ec8002';
 const PASSWORD = 'Phase8Password!';
 const PIN = '1234';
 const WRONG_PIN = '9999';
-const BOOKING_DATE = '2026-11-28'; // Saturday in IST
+function nextFutureSaturday() {
+  const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+  const offset = (6 - ist.getUTCDay() + 7) % 7 || 7;
+  ist.setUTCDate(ist.getUTCDate() + offset + 14);
+  return ist.toISOString().slice(0, 10);
+}
+
+const BOOKING_DATE = nextFutureSaturday(); // Future Saturday in IST
 
 let passed = 0;
 let failed = 0;
@@ -236,7 +243,21 @@ async function main() {
     });
 
     // 4. Setup a resource and create an event registration to test Event Payment
-    const resRow = await db.query("SELECT resource_id FROM resources WHERE kind = 'classroom' AND is_active = TRUE LIMIT 1;");
+    const resRow = await db.query(
+      `SELECT r.resource_id
+         FROM resources r
+        WHERE r.kind = 'classroom'
+          AND r.is_active = TRUE
+          AND NOT EXISTS (
+            SELECT 1 FROM reservations res
+             WHERE res.resource_id = r.resource_id
+               AND res.status IN ('pending', 'confirmed', 'payment_hold')
+               AND res.start_time >= $1::timestamptz
+               AND res.start_time < ($1::timestamptz + INTERVAL '1 day')
+          )
+        LIMIT 1;`,
+      [`${BOOKING_DATE}T00:00:00+05:30`]
+    );
     const testResourceId = Number(resRow.rows[0].resource_id);
 
     // Create a confirmed reservation with entry fee
@@ -302,7 +323,7 @@ async function main() {
       assert.equal(payAgain.json.error, 'ALREADY_PAID');
     });
 
-    // 8. Room Reservation with Payment Hold
+    // 8. Organizer creates a paid public event -> confirmed immediately with NO fee charged to organizer
     const bookingRes = await studentA.post('/api/bookings', {
       resourceId: testResourceId,
       title: 'Robotics Team Prep',
@@ -317,17 +338,22 @@ async function main() {
       participationMode: 'individual',
       maxTeamSize: 1,
       feeBasis: 'per_person',
-      isPublicEvent: false,
+      isPublicEvent: true,
     });
 
-    check('Paid room reservation is created in payment_hold status with expiration', () => {
+    check('Paid event booking is confirmed immediately without charging the organizer', () => {
       assert.equal(bookingRes.status, 201);
-      assert.equal(bookingRes.json.data.status, 'payment_hold');
-      assert.ok(bookingRes.json.data.holdExpiresAt);
+      assert.equal(bookingRes.json.data.status, 'confirmed');
+      assert.equal(bookingRes.json.data.holdExpiresAt, null);
     });
     const reservationId = Number(bookingRes.json.data.reservationId);
 
-    // 9. GiST exclusion constraint blocks overlapping booking during active payment_hold
+    const orgWalletBefore = await studentA.get('/api/wallet/me');
+    check('Organizer wallet balance is untouched when creating a paid event (195000 paise)', () => {
+      assert.equal(orgWalletBefore.json.data.balancePaise, 195000);
+    });
+
+    // 9. Attendee registers & pays -> attendee debited AND organizer credited
     await studentB.get('/api/auth/csrf');
     await studentB.post('/api/auth/register', {
       rollNumber: STUDENT_B,
@@ -335,42 +361,76 @@ async function main() {
       lastName: 'Patel',
       password: PASSWORD,
     });
+    await studentB.post('/api/wallet/set-pin', { pin: PIN });
 
-    const overlapBooking = await studentB.post('/api/bookings', {
+    const regB = await studentB.post(`/api/events/${reservationId}/register`, {});
+    assert.equal(regB.status, 201);
+    const regBId = Number(regB.json.data.registrationId);
+
+    const payB = await studentB.post(`/api/events/${reservationId}/pay`, {
+      registrationId: regBId,
+      pin: PIN,
+    });
+    const orgWalletAfterPay = await studentA.get('/api/wallet/me');
+    check('Attendee payment debits attendee and credits organizer wallet (+10000 paise)', () => {
+      assert.equal(payB.status, 200);
+      assert.equal(payB.json.data.walletBalancePaise, 190000); // 200,000 - 10,000
+      assert.equal(orgWalletAfterPay.json.data.balancePaise, 205000); // 195,000 + 10,000
+    });
+
+    // 10. Attendee unregisters -> attendee refunded AND organizer debited
+    const unregB = await studentB.post(`/api/events/registrations/${regBId}/unregister`, {});
+    const attWalletAfterUnreg = await studentB.get('/api/wallet/me');
+    const orgWalletAfterUnreg = await studentA.get('/api/wallet/me');
+    const regBStatus = await db.query('SELECT status FROM event_registrations WHERE registration_id = $1;', [regBId]);
+    check('Unregistering from a paid event refunds attendee and debits organizer', () => {
+      assert.equal(unregB.status, 200);
+      assert.equal(attWalletAfterUnreg.json.data.balancePaise, 200000);
+      assert.equal(orgWalletAfterUnreg.json.data.balancePaise, 195000);
+      assert.equal(regBStatus.rows[0].status, 'refunded');
+    });
+
+    // 10b. Organizer cancels paid event -> paid attendee gets automatic refund
+    const event2Res = await studentA.post('/api/bookings', {
       resourceId: testResourceId,
-      title: 'Conflicting Study Slot',
-      description: 'Attempting to reserve the exact same slot during active payment hold.',
+      title: 'Phase8 Cancellation Refund Event',
+      description: 'Testing automatic refund when organizer cancels a paid event.',
       purpose: 'workshop',
       expectedAttendees: 15,
-      startTime: `${BOOKING_DATE}T14:30:00+05:30`,
-      endTime: `${BOOKING_DATE}T15:30:00+05:30`,
-      hasEntryFee: false,
+      startTime: `${BOOKING_DATE}T16:30:00+05:30`,
+      endTime: `${BOOKING_DATE}T17:30:00+05:30`,
+      hasEntryFee: true,
+      entryFeeAmount: 100.00,
+      entryFeeDetails: 'Workshop kit',
       participationMode: 'individual',
       maxTeamSize: 1,
       feeBasis: 'per_person',
-      isPublicEvent: false,
+      isPublicEvent: true,
     });
+    assert.equal(event2Res.status, 201);
+    const event2Id = Number(event2Res.json.data.reservationId);
 
-    check('GiST exclusion constraint blocks overlapping booking during active payment_hold', () => {
-      assert.equal(overlapBooking.status, 409);
-      assert.equal(overlapBooking.json.error, 'BOOKING_CONFLICT');
-    });
+    const regB2 = await studentB.post(`/api/events/${event2Id}/register`, {});
+    assert.equal(regB2.status, 201);
+    const regB2Id = Number(regB2.json.data.registrationId);
 
-    // 10. Pay for room reservation
-    const payBookingRes = await studentA.post(`/api/bookings/${reservationId}/pay`, {
+    const payB2 = await studentB.post(`/api/events/${event2Id}/pay`, {
+      registrationId: regB2Id,
       pin: PIN,
     });
-    check('Room reservation payment succeeds and confirms booking', () => {
-      assert.equal(payBookingRes.status, 200);
-      assert.equal(payBookingRes.json.data.status, 'confirmed');
-      assert.equal(payBookingRes.json.data.amountPaise, 10000); // ₹100
-      assert.equal(payBookingRes.json.data.walletBalancePaise, 185000); // 195,000 - 10,000
-    });
+    assert.equal(payB2.status, 200);
 
-    const resDb = await db.query('SELECT status, hold_expires_at FROM reservations WHERE reservation_id = $1;', [reservationId]);
-    check('Reservation in DB is confirmed and hold_expires_at cleared', () => {
-      assert.equal(resDb.rows[0].status, 'confirmed');
-      assert.equal(resDb.rows[0].hold_expires_at, null);
+    const cancelEvent2 = await studentA.del(`/api/bookings/${event2Id}`, {
+      reason: 'Speaker unavailable this weekend',
+    });
+    const attWalletAfterCancel = await studentB.get('/api/wallet/me');
+    const orgWalletAfterCancel = await studentA.get('/api/wallet/me');
+    const regB2Status = await db.query('SELECT status FROM event_registrations WHERE registration_id = $1;', [regB2Id]);
+    check('Cancelling a paid event automatically refunds paid attendees and debits organizer', () => {
+      assert.equal(cancelEvent2.status, 200);
+      assert.equal(attWalletAfterCancel.json.data.balancePaise, 200000);
+      assert.equal(orgWalletAfterCancel.json.data.balancePaise, 195000);
+      assert.equal(regB2Status.rows[0].status, 'refunded');
     });
 
     // 11. Hold Expiration Safety Test
@@ -448,7 +508,7 @@ async function main() {
          status, hold_expires_at
        ) VALUES (
          $1, $2, 'Concurrent Test A', 'Description of session A for concurrent payment.',
-         'workshop', 10, '2026-11-29T10:00:00+05:30', '2026-11-29T11:00:00+05:30',
+         'workshop', 10, '${BOOKING_DATE}T22:00:00+05:30', '${BOOKING_DATE}T23:00:00+05:30',
          TRUE, 800.00, 'Fee A', 'payment_hold', NOW() + INTERVAL '10 minutes'
        ) RETURNING reservation_id;`,
       [userAId, testResourceId]
@@ -456,7 +516,21 @@ async function main() {
     const holdAResId = Number(holdA.rows[0].reservation_id);
 
     // Another room for session B so GiST doesn't conflict on room
-    const resBRow = await db.query("SELECT resource_id FROM resources WHERE resource_id <> $1 AND is_active = TRUE LIMIT 1;", [testResourceId]);
+    const resBRow = await db.query(
+      `SELECT r.resource_id
+         FROM resources r
+        WHERE r.resource_id <> $1
+          AND r.is_active = TRUE
+          AND NOT EXISTS (
+            SELECT 1 FROM reservations res
+             WHERE res.resource_id = r.resource_id
+               AND res.status IN ('pending', 'confirmed', 'payment_hold')
+               AND res.start_time >= $2::timestamptz
+               AND res.start_time < ($2::timestamptz + INTERVAL '1 day')
+          )
+        LIMIT 1;`,
+      [testResourceId, `${BOOKING_DATE}T00:00:00+05:30`]
+    );
     const testResourceBId = Number(resBRow.rows[0].resource_id);
 
     const holdB = await db.query(
@@ -466,7 +540,7 @@ async function main() {
          status, hold_expires_at
        ) VALUES (
          $1, $2, 'Concurrent Test B', 'Description of session B for concurrent payment.',
-         'workshop', 10, '2026-11-29T10:00:00+05:30', '2026-11-29T11:00:00+05:30',
+         'workshop', 10, '${BOOKING_DATE}T22:00:00+05:30', '${BOOKING_DATE}T23:00:00+05:30',
          TRUE, 700.00, 'Fee B', 'payment_hold', NOW() + INTERVAL '10 minutes'
        ) RETURNING reservation_id;`,
       [userAId, testResourceBId]

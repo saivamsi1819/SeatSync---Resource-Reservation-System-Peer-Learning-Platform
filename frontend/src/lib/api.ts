@@ -472,7 +472,7 @@ export interface WalletTransaction {
   title: string;
   amountPaise: number;
   amountInr: string;
-  kind: 'charge' | 'refund' | 'topup';
+  kind: 'charge' | 'refund' | 'topup' | 'credit' | 'refund_debit';
   status: string;
   provider: string;
   createdAt: string;

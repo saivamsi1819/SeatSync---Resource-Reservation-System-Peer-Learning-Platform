@@ -160,6 +160,124 @@ async function register(userId, eventId) {
   });
 }
 
+async function creditWallet(client, userId, amountPaise) {
+  const res = await client.query(
+    `INSERT INTO wallets (user_id, balance_paise)
+     VALUES ($1, 200000 + $2)
+     ON CONFLICT (user_id) DO UPDATE
+     SET balance_paise = wallets.balance_paise + $2, updated_at = NOW()
+     RETURNING balance_paise;`,
+    [userId, amountPaise]
+  );
+  return Number(res.rows[0].balance_paise);
+}
+
+async function debitOrganizerForRefund(client, organizerId, amountPaise) {
+  await client.query(
+    `UPDATE wallets
+        SET balance_paise = balance_paise - LEAST(balance_paise, $1),
+            updated_at = NOW()
+      WHERE user_id = $2;`,
+    [amountPaise, organizerId]
+  );
+}
+
+async function settleRefundForRegistration(
+  client,
+  { registrationId, organizerId, eventId, eventTitle, actorId, reason }
+) {
+  const chargeRes = await client.query(
+    `SELECT transaction_id, payer_user_id, amount_paise
+       FROM fee_transactions
+      WHERE registration_id = $1
+        AND kind = 'charge'
+        AND status = 'succeeded'
+      ORDER BY transaction_id DESC
+      LIMIT 1
+      FOR UPDATE;`,
+    [registrationId]
+  );
+
+  if (chargeRes.rowCount === 0) {
+    await client.query(
+      "UPDATE event_registrations SET status = 'cancelled' WHERE registration_id = $1;",
+      [registrationId]
+    );
+    return { refunded: false, amountPaise: 0 };
+  }
+
+  const charge = chargeRes.rows[0];
+  const existingRefund = await client.query(
+    `SELECT transaction_id
+       FROM fee_transactions
+      WHERE registration_id = $1
+        AND kind = 'refund'
+        AND status = 'succeeded'
+      LIMIT 1;`,
+    [registrationId]
+  );
+
+  if (existingRefund.rowCount > 0) {
+    return { refunded: false, amountPaise: 0 };
+  }
+
+  const amountPaise = Number(charge.amount_paise);
+  const participantId = Number(charge.payer_user_id);
+
+  await creditWallet(client, participantId, amountPaise);
+  if (Number(organizerId) !== participantId) {
+    await debitOrganizerForRefund(client, organizerId, amountPaise);
+  }
+
+  const idKey = `refund-reg-${registrationId}-${Date.now()}`;
+  const txInsert = await client.query(
+    `INSERT INTO fee_transactions (
+       registration_id, payer_user_id, kind, amount_paise, status,
+       parent_transaction_id, idempotency_key, provider, provider_reference
+     ) VALUES ($1, $2, 'refund', $3, 'initiated', $4, $5, 'campus_wallet', $6)
+     RETURNING transaction_id;`,
+    [
+      registrationId,
+      participantId,
+      amountPaise,
+      charge.transaction_id,
+      idKey,
+      `wallet-refund-${Date.now()}`,
+    ]
+  );
+  const refundTxId = Number(txInsert.rows[0].transaction_id);
+
+  await client.query(
+    `UPDATE fee_transactions
+        SET status = 'succeeded', settled_at = NOW()
+      WHERE transaction_id = $1;`,
+    [refundTxId]
+  );
+
+  await logAudit(client, {
+    actorId: actorId ?? participantId,
+    entityType: 'event_registration',
+    entityId: Number(registrationId),
+    action: 'REFUNDED',
+    details: {
+      eventId: Number(eventId),
+      refundTransactionId: refundTxId,
+      amountPaise,
+      reason: reason || 'Registration cancelled',
+    },
+  });
+
+  await notify(
+    client,
+    participantId,
+    'request_accepted',
+    'Event fee refunded',
+    `₹${(amountPaise / 100).toFixed(2)} for “${eventTitle}” was refunded to your Campus Wallet.`
+  );
+
+  return { refunded: true, amountPaise };
+}
+
 async function payRegistration(userId, eventId, registrationId, pin, idempotencyKey) {
   if (!pin || !/^\d{4}$/.test(pin)) {
     throw new AppError(400, 'INVALID_PIN_FORMAT', 'Transaction PIN must be exactly 4 numeric digits.');
@@ -191,7 +309,8 @@ async function payRegistration(userId, eventId, registrationId, pin, idempotency
     // 3. Lock registration
     const regRes = await client.query(
       `SELECT reg.registration_id, reg.reservation_id, reg.leader_user_id,
-              reg.amount_paise, reg.status, r.title AS event_title
+              reg.amount_paise, reg.status, r.title AS event_title,
+              r.user_id AS organizer_id
          FROM event_registrations reg
          JOIN reservations r ON r.reservation_id = reg.reservation_id
         WHERE reg.registration_id = $1
@@ -242,6 +361,12 @@ async function payRegistration(userId, eventId, registrationId, pin, idempotency
       );
     }
     const newBalancePaise = Number(debitRes.rows[0].balance_paise);
+    const organizerId = Number(reg.organizer_id);
+
+    // 4b. Atomically credit organizer wallet
+    if (organizerId !== Number(userId)) {
+      await creditWallet(client, organizerId, amountPaise);
+    }
 
     // 5. Create fee_transaction and settle
     const idKey = idempotencyKey || `event-reg-${registrationId}-${Date.now()}`;
@@ -280,6 +405,16 @@ async function payRegistration(userId, eventId, registrationId, pin, idempotency
       'Event registration confirmed',
       `Payment of ₹${(amountPaise / 100).toFixed(2)} for “${reg.event_title}” was successful.`
     );
+
+    if (organizerId !== Number(userId)) {
+      await notify(
+        client,
+        organizerId,
+        'request_accepted',
+        'Event fee received',
+        `₹${(amountPaise / 100).toFixed(2)} was credited to your Campus Wallet for “${reg.event_title}”.`
+      );
+    }
 
     return {
       transactionId: txId,
@@ -332,10 +467,12 @@ async function myRegistrations(userId) {
 async function unregister(userId, registrationId) {
   return db.withTransaction(async (client) => {
     const r = await client.query(
-      `SELECT registration_id, reservation_id, status, leader_user_id
-         FROM event_registrations
-        WHERE registration_id = $1
-        FOR UPDATE;`,
+      `SELECT er.registration_id, er.reservation_id, er.status, er.leader_user_id,
+              res.user_id AS organizer_id, res.title AS event_title
+         FROM event_registrations er
+         JOIN reservations res ON res.reservation_id = er.reservation_id
+        WHERE er.registration_id = $1
+        FOR UPDATE OF er;`,
       [registrationId]
     );
     if (!r.rowCount) {
@@ -348,17 +485,70 @@ async function unregister(userId, registrationId) {
     if (!['pending_payment', 'confirmed'].includes(row.status)) {
       throw new AppError(400, 'REGISTRATION_INACTIVE', 'This registration is no longer active.');
     }
-    await client.query("UPDATE event_registrations SET status = 'cancelled' WHERE registration_id = $1;", [
-      registrationId,
-    ]);
+
+    const { refunded, amountPaise } = await settleRefundForRegistration(client, {
+      registrationId: Number(registrationId),
+      organizerId: Number(row.organizer_id),
+      eventId: Number(row.reservation_id),
+      eventTitle: row.event_title,
+      actorId: userId,
+      reason: 'User unregistered from event',
+    });
+
     await logAudit(client, {
       actorId: userId,
       entityType: 'event_registration',
       entityId: Number(registrationId),
       action: 'UNREGISTERED',
-      details: { eventId: Number(row.reservation_id) },
+      details: { eventId: Number(row.reservation_id), refunded, amountPaise },
     });
+
+    return { refunded, amountPaise };
   });
+}
+
+async function refundEventRegistrations(client, reservationId, reason, actorId) {
+  const resRow = await client.query(
+    `SELECT user_id, title
+       FROM reservations
+      WHERE reservation_id = $1;`,
+    [reservationId]
+  );
+  if (resRow.rowCount === 0) return 0;
+
+  const { user_id: organizerId, title: eventTitle } = resRow.rows[0];
+  const regs = await client.query(
+    `SELECT registration_id, leader_user_id, status
+       FROM event_registrations
+      WHERE reservation_id = $1
+        AND status IN ('pending_payment', 'confirmed')
+      FOR UPDATE;`,
+    [reservationId]
+  );
+
+  let refundedCount = 0;
+  for (const reg of regs.rows) {
+    const { refunded } = await settleRefundForRegistration(client, {
+      registrationId: Number(reg.registration_id),
+      organizerId: Number(organizerId),
+      eventId: Number(reservationId),
+      eventTitle,
+      actorId,
+      reason: reason || 'Event cancelled',
+    });
+    if (refunded) {
+      refundedCount += 1;
+    } else if (reg.status === 'confirmed') {
+      await notify(
+        client,
+        Number(reg.leader_user_id),
+        'booking_cancelled',
+        'Event cancelled',
+        `“${eventTitle}” was cancelled${reason ? `: ${reason}` : '.'}`
+      );
+    }
+  }
+  return refundedCount;
 }
 
 module.exports = {
@@ -369,4 +559,5 @@ module.exports = {
   organizerEvents,
   myRegistrations,
   unregister,
+  refundEventRegistrations,
 };

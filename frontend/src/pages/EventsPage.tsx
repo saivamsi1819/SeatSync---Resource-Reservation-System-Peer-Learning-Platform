@@ -62,7 +62,11 @@ export function EventsPage() {
       // Unregister
       try {
         await eventApi.unregister(reg.registrationId);
-        setNotice('Your event registration was cancelled.');
+        setNotice(
+          e.hasEntryFee
+            ? 'Your event registration was cancelled and the entry fee was refunded to your Campus Wallet.'
+            : 'Your event registration was cancelled.'
+        );
         await load();
       } catch (x) {
         setError(x instanceof ApiError ? x.message : 'Could not unregister.');

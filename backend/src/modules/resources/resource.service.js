@@ -2,6 +2,7 @@ const db = require('../../config/db');
 const config = require('../../config/env');
 const { AppError } = require('../../lib/errors');
 const { logAudit } = require('../../services/auditService');
+const { refundEventRegistrations } = require('../events/event.service');
 
 const RESOURCE_COLUMNS = `
   resource_id, code, name, block_code, block_name, floor, kind, capacity,
@@ -385,6 +386,7 @@ async function createMaintenance({ resourceId, startTime, endTime, reason }, act
     // Automatically cancel all overlapping reservations
     for (const conf of conflicts.rows) {
       const cancelReason = `Cancelled due to scheduled maintenance: ${reason.trim()}`;
+      await refundEventRegistrations(client, conf.reservation_id, cancelReason, actorId);
       await client.query(
         `UPDATE reservations
             SET status = 'cancelled',
